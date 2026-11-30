@@ -462,7 +462,7 @@ function updateTable() {
                 cell.classList.add('social-cell');
             } else if (i === COL.NOTES) {
                 renderNotesButton(cell, value);
-            } else if (i === COL.BIRTHPLACE || i === COL.CITIZENSHIP || i === COL.COUNTRY) {
+            } else if (i === COL.BIRTHPLACE || i === COL.CITIZENSHIP || i === COL.COUNTRY || i === COL.NT) {
                 renderWithFlags(cell, value);
             } else if (i === COL.LAST_UPDATE && value === 'Status Unknown') {
                 const badge = document.createElement('span');
