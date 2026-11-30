@@ -727,6 +727,19 @@ th.active-sort {
     white-space: pre-wrap;
 }
 
+/* "Status Unknown" in the Last Update column */
+.status-unknown-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #f5b5b5;
+    background-color: #fde2e2;
+    color: #9b1c1c;
+    font-weight: bold;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 /* "No players found matching your filters" row */
 .no-results {
     text-align: center;

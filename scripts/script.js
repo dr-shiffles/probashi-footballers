@@ -4,7 +4,7 @@
 let playersData = [];
 let filteredData = [];
 let currentPage = 1;
-const rowsPerPage = 10;
+const rowsPerPage = 12;
 
 // Sorting state
 let currentSortColumn = null;
@@ -464,6 +464,11 @@ function updateTable() {
                 renderNotesButton(cell, value);
             } else if (i === COL.BIRTHPLACE || i === COL.CITIZENSHIP || i === COL.COUNTRY) {
                 renderWithFlags(cell, value);
+            } else if (i === COL.LAST_UPDATE && value === 'Status Unknown') {
+                const badge = document.createElement('span');
+                badge.className = 'status-unknown-badge';
+                badge.textContent = value;
+                cell.appendChild(badge);
             } else {
                 cell.textContent = value;
             }
