@@ -4,7 +4,7 @@
 let playersData = [];
 let filteredData = [];
 let currentPage = 1;
-const rowsPerPage = 10;
+const rowsPerPage = 12;
 
 // Sorting state
 let currentSortColumn = null;
@@ -105,8 +105,8 @@ function defaultSort(rows) {
     rows.sort((a, b) => {
         const sortA = a[COL.SORT_KEY] || '';
         const sortB = b[COL.SORT_KEY] || '';
-        const isUnattachedA = sortA.startsWith('~~~');
-        const isUnattachedB = sortB.startsWith('~~~');
+        const isUnattachedA = /^(~~~|---)/.test(sortA);
+        const isUnattachedB = /^(~~~|---)/.test(sortB);
 
         if (isUnattachedA === isUnattachedB) return sortA.localeCompare(sortB);
         return isUnattachedA ? 1 : -1;
@@ -200,6 +200,99 @@ function renderSocialLinks(rawValue) {
 
     return links.join('') || '-';
 }
+
+// Show each code with its flag emoji ("AUS, SOM" -> "🇦🇺 AUS, 🇸🇴 SOM").
+// Built from text nodes, so the CSV value is never parsed as HTML.
+function renderWithFlags(cell, rawValue) {
+    cell.textContent = '';
+
+    rawValue.split(',')
+        .map(code => code.trim())
+        .filter(Boolean)
+        .forEach((code, index) => {
+            if (index > 0) cell.append(', ');
+
+            const flag = flagEmoji(code);
+            if (flag) {
+                const flagSpan = document.createElement('span');
+                flagSpan.className = 'flag';
+                flagSpan.setAttribute('aria-hidden', 'true');
+                flagSpan.textContent = flag + ' ';
+                cell.appendChild(flagSpan);
+            }
+            cell.append(code);
+        });
+}
+
+// Notes are hidden behind a button that opens a small popover.
+// Only one popover is open at a time.
+let openNotes = null; // { button, popover }
+
+// Put a Notes button in the cell, or '-' if there are no notes
+function renderNotesButton(cell, notesText) {
+    cell.textContent = '';
+    if (!notesText || notesText === '-') {
+        cell.textContent = '-';
+        return;
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'notes-btn';
+    button.setAttribute('aria-label', 'Show notes');
+    button.setAttribute('aria-expanded', 'false');
+    button.innerHTML = '<i class="fas fa-note-sticky" aria-hidden="true"></i>';
+
+    button.addEventListener('click', () => {
+        if (openNotes && openNotes.button === button) {
+            closeNotesPopover();
+        } else {
+            openNotesPopover(button, notesText);
+        }
+    });
+
+    cell.appendChild(button);
+}
+
+function openNotesPopover(button, notesText) {
+    closeNotesPopover();
+
+    const popover = document.createElement('div');
+    popover.className = 'notes-popover';
+    popover.setAttribute('role', 'dialog');
+    popover.textContent = notesText;
+    document.body.appendChild(popover);
+
+    // Place it under the button, kept inside the window horizontally
+    const rect = button.getBoundingClientRect();
+    const margin = 10;
+    const maxLeft = window.scrollX + document.documentElement.clientWidth - popover.offsetWidth - margin;
+    const left = Math.max(window.scrollX + margin, Math.min(rect.left + window.scrollX, maxLeft));
+    popover.style.left = left + 'px';
+    popover.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+
+    button.setAttribute('aria-expanded', 'true');
+    openNotes = { button, popover };
+}
+
+function closeNotesPopover() {
+    if (!openNotes) return;
+    openNotes.popover.remove();
+    openNotes.button.setAttribute('aria-expanded', 'false');
+    openNotes = null;
+}
+
+// Clicking anywhere outside the popover (or its button) closes it
+document.addEventListener('click', event => {
+    if (!openNotes) return;
+    if (openNotes.popover.contains(event.target) || openNotes.button.contains(event.target)) return;
+    closeNotesPopover();
+});
+
+// Escape also closes it
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeNotesPopover();
+});
 
 // Sort by a clicked column; clicking the same column again reverses the order
 function sortData(columnIndex, type) {
@@ -349,6 +442,7 @@ function setupEventListeners() {
 
 // Render the current page of the table
 function updateTable() {
+    closeNotesPopover();
     tableBody.innerHTML = '';
 
     const startIndex = (currentPage - 1) * rowsPerPage;
@@ -366,6 +460,15 @@ function updateTable() {
             if (i === COL.SOCIALS) {
                 cell.innerHTML = renderSocialLinks(value);
                 cell.classList.add('social-cell');
+            } else if (i === COL.NOTES) {
+                renderNotesButton(cell, value);
+            } else if (i === COL.BIRTHPLACE || i === COL.CITIZENSHIP || i === COL.COUNTRY) {
+                renderWithFlags(cell, value);
+            } else if (i === COL.LAST_UPDATE && value === 'Status Unknown') {
+                const badge = document.createElement('span');
+                badge.className = 'status-unknown-badge';
+                badge.textContent = value;
+                cell.appendChild(badge);
             } else {
                 cell.textContent = value;
             }

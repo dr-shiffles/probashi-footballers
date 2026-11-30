@@ -694,6 +694,52 @@ th.active-sort {
     opacity: 0.8;
 }
 
+/* Notes button and popover */
+.notes-btn {
+    background: none;
+    border: 1px solid var(--brand);
+    color: var(--brand);
+    border-radius: 4px;
+    padding: 3px 8px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.notes-btn:hover,
+.notes-btn[aria-expanded="true"] {
+    background-color: var(--brand);
+    color: white;
+}
+
+.notes-popover {
+    position: absolute;
+    z-index: 1100;
+    max-width: 320px;
+    padding: 12px 14px;
+    background-color: white;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    font-size: 14px;
+    line-height: 1.5;
+    color: #333;
+    white-space: pre-wrap;
+}
+
+/* "Status Unknown" in the Last Update column */
+.status-unknown-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #f5b5b5;
+    background-color: #fde2e2;
+    color: #9b1c1c;
+    font-weight: bold;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 /* "No players found matching your filters" row */
 .no-results {
     text-align: center;
