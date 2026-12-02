@@ -44,6 +44,9 @@ const TIER_NAMES = {
     '-': 'Unattached'
 };
 
+// Dropdown value for "no birth year" / "unattached" (blank codes like ??, -, ~~~)
+const UNKNOWN_VALUE = '__unknown__';
+
 // Social platforms recognised in the Socials column
 const SOCIAL_PLATFORMS = [
     { match: /instagram\.com/i,         icon: 'fa-instagram', label: 'Instagram', color: '#E1306C' },
@@ -137,29 +140,51 @@ function populateFilterDropdowns() {
     const birthYears = new Set();
     const countries = new Set();
     const tiers = new Set();
+    let hasUnknownYear = false;
+    let hasUnattached = false;
 
     playersData.forEach(player => {
         const position = player[COL.POSITIONS];
-        if (position && position !== '??' && position !== 'Unknown') {
+        if (!isBlankCode(position)) {
             position.split(',').map(p => p.trim()).forEach(p => {
-                if (p && p !== '??') positions.add(p);
+                if (!isBlankCode(p)) positions.add(p);
             });
         }
 
-        const year = player[COL.BIRTH_YEAR];
-        if (year && year !== 'Unknown' && year !== '??') birthYears.add(year);
+        const year = (player[COL.BIRTH_YEAR] || '').trim();
+        if (/^\d{4}$/.test(year)) birthYears.add(year);
+        else hasUnknownYear = true;
 
-        if (player[COL.COUNTRY]) countries.add(player[COL.COUNTRY]);
+        // One entry per country: POR/PRT, SUI/CHE, ROM/ROU are merged
+        const country = player[COL.COUNTRY];
+        if (isBlankCode(country)) hasUnattached = true;
+        else countries.add(canonicalCountryCode(country));
 
         const tier = player[COL.TIER];
         if (tier && tier !== '???') tiers.add(tier);
     });
 
+    // Newest year first; "Unknown" last
+    const yearValues = [...birthYears].sort((a, b) => b - a);
+    if (hasUnknownYear) yearValues.push(UNKNOWN_VALUE);
+
+    // Alphabetical by country name; "Unattached" last
+    const countryValues = [...countries].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+    if (hasUnattached) countryValues.push(UNKNOWN_VALUE);
+
     fillSelect(positionFilter, 'All Positions', '', [...positions].sort());
-    fillSelect(birthYearFilter, 'All Years', '', [...birthYears].sort((a, b) => b - a));
-    fillSelect(countryFilter, 'All Countries', '', [...countries].sort());
+    fillSelect(birthYearFilter, 'All Years', '', yearValues,
+        year => year === UNKNOWN_VALUE ? 'Unknown' : year);
+    fillSelect(countryFilter, 'All Countries', '', countryValues, countryLabel);
     fillSelect(tierFilter, 'All Tiers', 'all', [...tiers].sort(compareTiers),
         tier => TIER_NAMES[tier] || `Tier ${tier}`);
+}
+
+// "🇬🇮 Gibraltar (GIB)" for a country code, "Unattached" for the unknown value
+function countryLabel(code) {
+    if (code === UNKNOWN_VALUE) return 'Unattached';
+    const flag = flagEmoji(code);
+    return `${flag ? flag + ' ' : ''}${countryName(code)} (${code})`;
 }
 
 // Helper to extract numeric value from Market Value strings (e.g., "€1.2m")
@@ -370,12 +395,20 @@ function applyFilters() {
             if (!positions.includes(positionFilterValue)) return false;
         }
 
-        if (birthYearFilterValue && player[COL.BIRTH_YEAR] !== birthYearFilterValue) {
-            return false;
+        if (birthYearFilterValue) {
+            const year = (player[COL.BIRTH_YEAR] || '').trim();
+            const matches = birthYearFilterValue === UNKNOWN_VALUE
+                ? !/^\d{4}$/.test(year)
+                : year === birthYearFilterValue;
+            if (!matches) return false;
         }
 
-        if (countryFilterValue && player[COL.COUNTRY] !== countryFilterValue) {
-            return false;
+        if (countryFilterValue) {
+            const country = player[COL.COUNTRY];
+            const matches = countryFilterValue === UNKNOWN_VALUE
+                ? isBlankCode(country)
+                : !isBlankCode(country) && canonicalCountryCode(country) === countryFilterValue;
+            if (!matches) return false;
         }
 
         if (tierFilterValue !== 'all') {
