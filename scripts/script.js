@@ -424,12 +424,32 @@ function applyFilters() {
     });
 
     currentPage = 1;
+    updateFilterCount();
     updateTable();
+}
+
+// Mobile "Filters" button: shows the number of active filters, e.g. "Filters (2)"
+function updateFilterCount() {
+    const countEl = document.getElementById('filterCount');
+    if (!countEl) return;
+    const active = FILTERS.filter(({ el, allValue }) => el.value !== allValue).length;
+    countEl.textContent = active;
+    countEl.hidden = active === 0;
 }
 
 // Set up event listeners
 function setupEventListeners() {
     FILTERS.forEach(({ el, event }) => el.addEventListener(event, applyFilters));
+
+    // Mobile: the "Filters" button opens and closes the filter panel
+    const filterToggle = document.getElementById('filterToggle');
+    if (filterToggle) {
+        filterToggle.addEventListener('click', () => {
+            const sidebar = filterToggle.closest('.filter-sidebar');
+            const isOpen = sidebar.classList.toggle('open');
+            filterToggle.setAttribute('aria-expanded', String(isOpen));
+        });
+    }
 
     resetFiltersBtn.addEventListener('click', () => {
         FILTERS.forEach(({ el, allValue }) => { el.value = allValue; });
