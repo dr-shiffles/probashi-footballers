@@ -82,15 +82,15 @@ Column notes:
 4. YYYY — 4-digit year, always quoted as text, e.g. "2007". Use ?? if unknown.
 5. MM/DD — 2-digit month/day, always quoted, e.g. "02/24". Use ?? if unknown.
 6. Age — integer; blank if unknown.
-7. Birthplace — quote if it contains a comma, e.g. "Dhaka, Bangladesh".
-8. Citizenship — comma-separated country codes; quote, e.g. "HON, USA". Use - if unknown.
+7. Birthplace — ISO 3166-1 alpha-3 country code, e.g. BGD, USA, AUS. Use - if unknown. (See Country Code Conventions.)
+8. Citizenship — comma-separated ISO 3166-1 alpha-3 codes; quote, e.g. "HND, USA". Use - if unknown.
 9. Club Name — quote if it contains a comma or double-quote; escape " as "".
-10. Country — 3-letter club-country code (e.g. ENG, BAN, USA). Use ~~~ when unattached.
+10. Country — FIFA 3-letter code of the country the club plays in (e.g. ENG, BAN, USA, SUI, POR). Use ~~~ when unattached.
 11. Tier (CLUB tier) — league tier of the club. Values seen: 1–13, YA, AM, CL, FS, F1, -, ~~~.
 12. Notes — free text; ALWAYS quote (frequently contains commas/quotes).
 13. Market Value — format €<number><k|m>, or blank.
-14. NT — national team represented (e.g. BAN, AUS, MNP); use - if none.
-15. Tier (NT tier) — Senior, U23, U20, U19, U18, U17, U16, U15, U23/U20, Futsal; use - if none.
+14. NT — national team represented, as a FIFA 3-letter code (e.g. BAN, AUS, NMI); use - if none.
+15. Tier (NT tier, shown on the website as "Level") — Senior, U23, U20, U19, U18, U17, U16, U15, U23/U20, Futsal; use - if none.
 16. Caps — integer or -.
 17. Gls. — integer or -.
 18. Socials — a single URL (Instagram/Facebook) or blank.
@@ -122,18 +122,20 @@ Rules:
    The birth year and birth date may be given in different formats. Parse the data, and re-format the information as above. 
 
 3. **Citizenship:**
-   * Use ISO 3166-1 alpha-3 country codes (e.g., USA, ENG, CAN, THA).
+   * Use ISO 3166-1 alpha-3 country codes (e.g., USA, CAN, THA, HND, DNK, ARE).
+   * Exception: keep ENG, SCO, WAL for England, Scotland and Wales rather than converting them to GBR, so the home nation is not lost.
    * If multiple citizenship/nationalities are provided, separate them with a comma and space, and wrap the field in quotes (e.g., `"USA, THA"`).await
    * Do not include Bangladeshi Citizenship (BAN) in this field.
 
 4. **Club & Tier:**
    * `Club Name`: List the primary official club name.
-   * `Country`: Country where the club competes using FIFA 3-letter codes. This is the country where the club is located in, not the citizenship or residency of the player. If the league covers 2 countries, confirm what it should be. 
+   * `Country`: Country where the club competes using FIFA 3-letter codes (e.g. SUI not CHE, POR not PRT, SIN not SGP, UAE not ARE). This is the country where the club is located in, not the citizenship or residency of the player. If the league covers 2 countries, confirm what it should be. 
    * `Tier`: Use `YA` for Youth/Academy teams, `AM` for Amateur, `CL` for College/University, or numeric tier (1-12) if explicitly specified for a senior team.
 	   * In the case for Youth/Academy teams, if a senior team exists, then use the name of the senior team in the club name field, and the tier of the senior team in the tier field, and explain in the Notes field where the player plays at. For example, if a player plays for the U21 academy of a English Premier League Team, `Club Name` will be the name of the parent club in the Premier Leauge, `Tier` will be `1`. In the `Notes` field, explain that the player is with the U21 team (e.g. `"Plays for U21 team, parent club in ENG-1"`)
    * `Notes`: If the player plays for a specific youth side (e.g., U16/U17) or specific league, detail it here (e.g., "Plays for U16 team in CJSL D1").
 
 5. **National Team Info (NT, Tier, Caps, Gls.):**
+   * `NT` uses FIFA 3-letter codes (e.g. BAN, AUS, TRI). The second `Tier` column (NT tier) is labelled "Level" on the website; the CSV header stays `Tier`.
    * If National Team information is unavailable, fill all of these four columns with a hyphen (`-`) for NT, Tier, Caps, Gls.
    * Senior National Team caps/goals take precedence. `NT Tier` should say `Senior`, if the player has U21/U19/etc national team caps, and then later gets senior caps, the caps/goals should only show the senior caps. In the notes, explain that the player has age-group caps in addition to any other comments added to the field previously. 
 
@@ -148,6 +150,43 @@ Rules:
    * Manually entered Transfermarkt market value in EUR, e.g. `€1.2m`, `€450k`, `€0`.
    * If unknown or not listed, enter `—` (em dash).
    * Leave blank only if the field is deliberately not yet reviewed.
+
+## Country Code Conventions
+
+Which code standard each column uses:
+
+| Column | Standard | Example (Bangladesh) |
+|---|---|---|
+| Birthplace | ISO 3166-1 alpha-3 | BGD |
+| Citizenship | ISO 3166-1 alpha-3 | (never listed: Bangladeshi citizenship is omitted) |
+| Country (club) | FIFA | BAN |
+| NT | FIFA | BAN |
+
+England, Scotland and Wales have no ISO 3166-1 code of their own. Keep ENG, SCO, WAL in every column, including Birthplace and Citizenship.
+
+Common codes where FIFA and ISO differ. Use the FIFA code in Country and NT, the ISO code in Birthplace and Citizenship:
+
+| Country | FIFA | ISO |
+|---|---|---|
+| Bangladesh | BAN | BGD |
+| Bhutan | BHU | BTN |
+| Croatia | CRO | HRV |
+| Denmark | DEN | DNK |
+| Germany | GER | DEU |
+| Greece | GRE | GRC |
+| Honduras | HON | HND |
+| Malaysia | MAS | MYS |
+| Netherlands | NED | NLD |
+| Portugal | POR | PRT |
+| Singapore | SIN | SGP |
+| Switzerland | SUI | CHE |
+| Trinidad and Tobago | TRI | TTO |
+| United Arab Emirates | UAE | ARE |
+| Northern Mariana Islands | NMI (not a FIFA member; AFC/EAFF code) | MNP |
+
+Romania is ROU in both. Never use the old code ROM.
+
+If you are not sure of a country's FIFA or ISO code, flag it for review. Do not guess.
 
 After you read through this, wait for further instructions for me to start giving you player information. 
 

@@ -174,7 +174,7 @@ const COUNTRIES = [
     ['NFK', null,  'Norfolk Island'],
     ['PRK', 'PRK', 'North Korea'],
     ['MKD', 'MKD', 'North Macedonia'],
-    ['MNP', null,  'Northern Mariana Islands'],
+    ['MNP', 'NMI', 'Northern Mariana Islands'],   // not a FIFA member; NMI is the AFC/EAFF code
     ['NOR', 'NOR', 'Norway'],
     ['OMN', 'OMA', 'Oman'],
     ['PAK', 'PAK', 'Pakistan'],

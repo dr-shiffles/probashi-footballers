@@ -22,13 +22,21 @@
         </header>
         
         <h2 class="gender">Women's Team Players</h2>
-        <p class="body-text">This page contains the list of Female Bangladeshi-origin players. Use the filter options on the left to filter players to your liking.</p>
+        <p class="body-text">This page contains the list of Female Bangladeshi-origin players. Use the filters to narrow down the list of players.</p>
         
         <!-- Two-column layout: Filters on left, table on right -->
         <div class="main-layout">
             <!-- Sidebar Filters -->
             <div class="filter-sidebar">
+                <!-- Mobile only: shows/hides the filters below -->
+                <button type="button" id="filterToggle" class="filter-toggle" aria-expanded="false" aria-controls="filterBody">
+                    <span><i class="fas fa-filter" aria-hidden="true"></i> Filters <span id="filterCount" class="filter-count" hidden></span></span>
+                    <i class="fas fa-chevron-down filter-toggle-icon" aria-hidden="true"></i>
+                </button>
+
                 <h3><i class="fas fa-filter"></i> Filter Players</h3>
+
+                <div id="filterBody" class="filter-body">
                 
                 <div class="filter-group">
                     <label for="nameFilter"><i class="fas fa-user"></i> Name</label>
@@ -78,6 +86,7 @@
                 <button id="resetFilters" class="reset-btn">
                     <i class="fas fa-redo"></i> Reset Filters
                 </button>
+                </div>
             </div>
             
             <!-- Main Content Area -->
@@ -86,6 +95,9 @@
                 <div class="controls-bar">
                     <div class="table-info">
                         <span id="rowCount">Loading...</span>
+                        <button type="button" id="copyLink" class="copy-link-btn" title="Copy a link to this filtered view">
+                            <i class="fas fa-link" aria-hidden="true"></i> <span class="copy-link-label" aria-live="polite">Copy link</span>
+                        </button>
                     </div>
                     <div class="pagination-controls">
                         <button id="prevPage" class="page-btn"><i class="fas fa-chevron-left"></i></button>
@@ -113,7 +125,7 @@
                                 <th>Notes</th>
                                 <th class="sortable" data-col="12" data-type="value">Market Value <i class="fas fa-sort sort-icon"></i></th>
                                 <th class="sortable" data-col="13" data-type="string">NT <i class="fas fa-sort sort-icon"></i></th>
-                                <th>Tier</th>
+                                <th>Level</th>
                                 <th class="sortable" data-col="15" data-type="number">Caps <i class="fas fa-sort sort-icon"></i></th>
                                 <th class="sortable" data-col="16" data-type="number">Goals <i class="fas fa-sort sort-icon"></i></th>
                                 <th class="sortable" data-col="17" data-type="string">Socials</th>

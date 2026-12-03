@@ -149,6 +149,52 @@ body {
     background-color: #5a6268;
 }
 
+/* "Filters" toggle button: hidden on desktop, shown on mobile (see @media below) */
+.filter-toggle {
+    display: none;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--brand);
+    font-family: 'PT Sans', sans-serif;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.filter-toggle i {
+    margin-right: 6px;
+}
+
+.filter-toggle-icon {
+    transition: transform 0.2s;
+}
+
+.filter-toggle[aria-expanded="true"] .filter-toggle-icon {
+    transform: rotate(180deg);
+}
+
+/* Number of active filters, e.g. "Filters (2)" */
+.filter-count {
+    display: inline-block;
+    min-width: 20px;
+    margin-left: 4px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background-color: var(--brand);
+    color: white;
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.filter-count[hidden] {
+    display: none;
+}
+
 /* Main content area */
 .main-content {
     flex: 1;
@@ -173,6 +219,28 @@ body {
     gap: 15px;
     font-size: 14px;
     color: #666;
+}
+
+/* "Copy link" button: copies the address of the current filtered view */
+.copy-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--brand);
+    border-radius: 4px;
+    background-color: white;
+    color: var(--brand);
+    font-family: 'PT Sans', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.copy-link-btn:hover,
+.copy-link-btn.copied {
+    background-color: var(--brand);
+    color: white;
 }
 
 .pagination-controls {
@@ -464,7 +532,27 @@ footer p {
         position: static;
         margin-bottom: 15px;
     }
-    
+
+    /* Filters collapse behind the "Filters" button */
+    .filter-toggle {
+        display: flex;
+    }
+
+    .filter-sidebar h3 {
+        display: none;
+    }
+
+    .filter-body {
+        display: none;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 2px solid var(--brand);
+    }
+
+    .filter-sidebar.open .filter-body {
+        display: block;
+    }
+
     .filter-group {
         margin-bottom: 12px;
     }
