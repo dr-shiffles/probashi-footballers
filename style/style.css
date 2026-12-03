@@ -243,6 +243,14 @@ body {
     color: white;
 }
 
+.copy-link-btn:disabled,
+.copy-link-btn:disabled:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: white;
+    color: var(--brand);
+}
+
 .pagination-controls {
     display: flex;
     align-items: center;

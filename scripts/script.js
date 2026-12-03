@@ -5,6 +5,7 @@ let playersData = [];
 let filteredData = [];
 let currentPage = 1;
 const rowsPerPage = 12;
+let currentCSVFilename = 'data/mens.csv';
 
 // Sorting state
 let currentSortColumn = null;
@@ -63,6 +64,8 @@ const SOCIAL_PLATFORMS = [
 
 // Load the page's CSV and build the table
 async function loadCSVData(csvFilename = 'data/mens.csv') {
+    currentCSVFilename = csvFilename;
+
     // Load last update info FIRST (displayRecentUpdates needs it)
     await loadLastUpdateInfo();
 
@@ -436,6 +439,7 @@ function applyFilters() {
     sortFilteredData();   // keep the column sort when filters change
     currentPage = 1;
     updateFilterCount();
+    updateDownloadButton();
     updateTable();
 }
 
@@ -523,6 +527,66 @@ function restoreStateFromURL() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Download: saves the players in the current filtered view as a CSV file,
+// in the same 20-column format as data/mens.csv and data/women.csv.
+// ---------------------------------------------------------------------------
+
+// Header row, exactly as in the database files (the schema is fixed at 20 columns)
+const CSV_HEADER = [
+    'Given Names(s)', 'Last Name', 'Positions', 'YYYY', 'MM/DD', 'Age', 'Birthplace',
+    'Citizenship', 'Club Name', 'Country', 'Tier', 'Notes', 'Market Value ', 'NT',
+    'Tier', 'Caps', 'Gls.', 'Socials', 'Last Update', 'Sorting String'
+];
+
+// Quote a value only when it needs it (comma, double quote or line break)
+function csvEscape(value) {
+    const text = value == null ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// e.g. probashi-footballers-men-2026-12-03.csv (adds "-filtered" when a filter is on)
+function downloadFileName() {
+    const gender = currentCSVFilename.includes('women') ? 'women' : 'men';
+    const now = new Date();
+    const date = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0')
+    ].join('-');
+    const isFiltered = FILTERS.some(({ el, allValue }) => el.value !== allValue);
+    return `probashi-footballers-${gender}${isFiltered ? '-filtered' : ''}-${date}.csv`;
+}
+
+// Keep the Download button greyed out when no players match
+function updateDownloadButton() {
+    const button = document.getElementById('downloadCsv');
+    if (button) button.disabled = filteredData.length === 0;
+}
+
+// Save the filtered, sorted rows (all pages, not just the current one) as a CSV file
+function downloadFilteredCSV() {
+    if (filteredData.length === 0) return;
+
+    const lines = [CSV_HEADER.map(csvEscape).join(',')];
+    filteredData.forEach(player => {
+        const fields = CSV_HEADER.map((_, i) => csvEscape(player[i]));
+        lines.push(fields.join(','));
+    });
+
+    // Byte-order mark so Excel reads accented and Bengali names correctly
+    const csv = '\uFEFF' + lines.join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = downloadFileName();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // "Copy link" button: copies the address of the current view
 async function copyViewLink() {
     const button = document.getElementById('copyLink');
@@ -580,6 +644,9 @@ function setupEventListeners() {
 
     const copyLinkBtn = document.getElementById('copyLink');
     if (copyLinkBtn) copyLinkBtn.addEventListener('click', copyViewLink);
+
+    const downloadBtn = document.getElementById('downloadCsv');
+    if (downloadBtn) downloadBtn.addEventListener('click', downloadFilteredCSV);
 
     resetFiltersBtn.addEventListener('click', () => {
         FILTERS.forEach(({ el, allValue }) => { el.value = allValue; });
