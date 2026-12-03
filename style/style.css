@@ -221,6 +221,28 @@ body {
     color: #666;
 }
 
+/* "Copy link" button: copies the address of the current filtered view */
+.copy-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--brand);
+    border-radius: 4px;
+    background-color: white;
+    color: var(--brand);
+    font-family: 'PT Sans', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.copy-link-btn:hover,
+.copy-link-btn.copied {
+    background-color: var(--brand);
+    color: white;
+}
+
 .pagination-controls {
     display: flex;
     align-items: center;

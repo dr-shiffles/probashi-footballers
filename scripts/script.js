@@ -26,13 +26,14 @@ const rowCount = document.getElementById('rowCount');
 const lastUpdate = document.getElementById('lastUpdate');
 
 // Every filter control: its "show all" value and the event that re-filters
+// and its name in the page address (see "Shareable links" below)
 const FILTERS = [
-    { el: nameFilter,      allValue: '',    event: 'input' },
-    { el: positionFilter,  allValue: '',    event: 'change' },
-    { el: birthYearFilter, allValue: '',    event: 'change' },
-    { el: countryFilter,   allValue: '',    event: 'change' },
-    { el: tierFilter,      allValue: 'all', event: 'change' },
-    { el: ntFilter,        allValue: 'all', event: 'change' }
+    { el: nameFilter,      allValue: '',    event: 'input',  param: 'q' },
+    { el: positionFilter,  allValue: '',    event: 'change', param: 'pos' },
+    { el: birthYearFilter, allValue: '',    event: 'change', param: 'year' },
+    { el: countryFilter,   allValue: '',    event: 'change', param: 'country' },
+    { el: tierFilter,      allValue: 'all', event: 'change', param: 'tier' },
+    { el: ntFilter,        allValue: 'all', event: 'change', param: 'nt' }
 ];
 
 // Display names for non-numeric club tiers
@@ -76,8 +77,8 @@ async function loadCSVData(csvFilename = 'data/mens.csv') {
     defaultSort(playersData);
     populateFilterDropdowns();
 
-    filteredData = [...playersData];
-    updateTable();
+    // Open the view described by the link, if any (e.g. ?country=ENG&sort=age)
+    restoreStateFromURL();
     displayRecentUpdates();
 }
 
@@ -328,6 +329,19 @@ function sortData(columnIndex, type) {
         currentSortDirection = 'asc';
     }
 
+    sortFilteredData();
+    currentPage = 1;
+    updateTable();
+    updateSortIcons(columnIndex, currentSortDirection);
+}
+
+// Sort the filtered rows by the current sort column, if one is set
+function sortFilteredData() {
+    if (currentSortColumn === null) return;
+    const columnIndex = currentSortColumn;
+    const th = document.querySelector(`th.sortable[data-col="${columnIndex}"]`);
+    const type = th ? th.getAttribute('data-type') : 'string';
+
     filteredData.sort((a, b) => {
         let valA = a[columnIndex] || '';
         let valB = b[columnIndex] || '';
@@ -350,10 +364,6 @@ function sortData(columnIndex, type) {
         if (valA > valB) return currentSortDirection === 'asc' ? 1 : -1;
         return 0;
     });
-
-    currentPage = 1;
-    updateTable();
-    updateSortIcons(columnIndex, currentSortDirection);
 }
 
 // Update the visual arrows in the table headers
@@ -423,9 +433,126 @@ function applyFilters() {
         return true;
     });
 
+    sortFilteredData();   // keep the column sort when filters change
     currentPage = 1;
     updateFilterCount();
     updateTable();
+}
+
+// ---------------------------------------------------------------------------
+// Shareable links: the filters, sort and page are kept in the page address,
+// e.g. index.html?country=ENG&nt=bangladesh&sort=age&dir=desc&page=2
+// ---------------------------------------------------------------------------
+
+// Dropdown values written in a readable form in the address
+const URL_VALUE_NAMES = { [UNKNOWN_VALUE]: 'unknown', '-': 'unattached' };
+
+function toURLValue(filter, value) {
+    if (filter.el === countryFilter && value === UNKNOWN_VALUE) return 'unattached';
+    return URL_VALUE_NAMES[value] || value;
+}
+
+function fromURLValue(filter, value) {
+    if (value === 'unknown' || (value === 'unattached' && filter.el !== tierFilter)) return UNKNOWN_VALUE;
+    if (value === 'unattached' && filter.el === tierFilter) return '-';
+    return value;
+}
+
+// Column name used in the address, e.g. "Market Value" -> "market-value"
+function sortParamName(th) {
+    return th.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function writeStateToURL() {
+    const params = new URLSearchParams();
+
+    FILTERS.forEach(filter => {
+        const value = filter.el.value.trim();
+        if (value && value !== filter.allValue) params.set(filter.param, toURLValue(filter, value));
+    });
+
+    if (currentSortColumn !== null) {
+        const th = document.querySelector(`th.sortable[data-col="${currentSortColumn}"]`);
+        if (th) {
+            params.set('sort', sortParamName(th));
+            if (currentSortDirection === 'desc') params.set('dir', 'desc');
+        }
+    }
+
+    if (currentPage > 1) params.set('page', currentPage);
+
+    const query = params.toString();
+    const url = location.pathname + (query ? '?' + query : '') + location.hash;
+    // replaceState: filtering does not fill the browser's Back history
+    if (url !== location.pathname + location.search + location.hash) {
+        history.replaceState(null, '', url);
+    }
+}
+
+function restoreStateFromURL() {
+    const params = new URLSearchParams(location.search);
+
+    FILTERS.forEach(filter => {
+        if (!params.has(filter.param)) return;
+        const value = fromURLValue(filter, params.get(filter.param).trim());
+        // Only use values the dropdown actually offers; ignore anything else
+        if (filter.el.tagName === 'SELECT') {
+            const option = [...filter.el.options].find(o => o.value.toUpperCase() === value.toUpperCase());
+            if (option) filter.el.value = option.value;
+        } else {
+            filter.el.value = value;
+        }
+    });
+
+    const sortName = params.get('sort');
+    const sortTh = sortName && [...document.querySelectorAll('th.sortable')]
+        .find(th => sortParamName(th) === sortName.toLowerCase());
+    if (sortTh) {
+        currentSortColumn = parseInt(sortTh.getAttribute('data-col'));
+        currentSortDirection = params.get('dir') === 'desc' ? 'desc' : 'asc';
+        updateSortIcons(currentSortColumn, currentSortDirection);
+    }
+
+    applyFilters();   // filters, sorts, and shows page 1
+
+    const page = parseInt(params.get('page'), 10);
+    const totalPages = Math.max(1, Math.ceil(filteredData.length / rowsPerPage));
+    if (page > 1) {
+        currentPage = Math.min(page, totalPages);
+        updateTable();
+    }
+}
+
+// "Copy link" button: copies the address of the current view
+async function copyViewLink() {
+    const button = document.getElementById('copyLink');
+    const label = button.querySelector('.copy-link-label');
+    const url = location.href;
+
+    let copied = false;
+    try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+    } catch (e) {
+        // Older browsers: fall back to a temporary text box
+        const box = document.createElement('textarea');
+        box.value = url;
+        box.setAttribute('readonly', '');
+        box.style.position = 'fixed';
+        box.style.opacity = '0';
+        document.body.appendChild(box);
+        box.select();
+        try { copied = document.execCommand('copy'); } catch (e2) { copied = false; }
+        box.remove();
+    }
+
+    label.textContent = copied ? 'Link copied!' : 'Copy failed';
+    button.classList.toggle('copied', copied);
+    clearTimeout(copyViewLink.timer);
+    copyViewLink.timer = setTimeout(() => {
+        label.textContent = 'Copy link';
+        button.classList.remove('copied');
+    }, 2000);
 }
 
 // Mobile "Filters" button: shows the number of active filters, e.g. "Filters (2)"
@@ -450,6 +577,9 @@ function setupEventListeners() {
             filterToggle.setAttribute('aria-expanded', String(isOpen));
         });
     }
+
+    const copyLinkBtn = document.getElementById('copyLink');
+    if (copyLinkBtn) copyLinkBtn.addEventListener('click', copyViewLink);
 
     resetFiltersBtn.addEventListener('click', () => {
         FILTERS.forEach(({ el, allValue }) => { el.value = allValue; });
@@ -496,6 +626,7 @@ function setupEventListeners() {
 // Render the current page of the table
 function updateTable() {
     closeNotesPopover();
+    writeStateToURL();
     tableBody.innerHTML = '';
 
     const startIndex = (currentPage - 1) * rowsPerPage;
