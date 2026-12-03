@@ -17,8 +17,7 @@
     const FOOTER_HTML = `
         <p>
             © 2025-2026 Probashi-Footballers.com<br />
-            Made with ♥ in Canada & USA<br />
-            For the best experience, please open the website on a large screen.
+            Made with ♥ in Canada & USA
         </p>`;
 
     // Current page's file name. Cloudflare serves "stats.html" as "/stats",
