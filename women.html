@@ -4,6 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Women | Probashi-Footballers.com</title>
+    <meta name="description" content="Bangladeshi-origin women footballers playing around the world: clubs, leagues and national team call-ups.">
+    <!-- Link previews (Facebook, WhatsApp, X, etc.) -->
+    <link rel="canonical" href="https://probashi-footballers.com/women">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Probashi Footballers">
+    <meta property="og:url" content="https://probashi-footballers.com/women">
+    <meta property="og:title" content="Women | Probashi Footballers">
+    <meta property="og:description" content="Bangladeshi-origin women footballers playing around the world: clubs, leagues and national team call-ups.">
+    <meta property="og:image" content="https://probashi-footballers.com/img/social-preview.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Probashi Footballers logo: tracking the global pipeline of Bangladeshi-origin football talent">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@probashisoccer">
+    <meta name="twitter:title" content="Women | Probashi Footballers">
+    <meta name="twitter:description" content="Bangladeshi-origin women footballers playing around the world: clubs, leagues and national team call-ups.">
+    <meta name="twitter:image" content="https://probashi-footballers.com/img/social-preview.png">
     <link rel="icon" type="image/x-icon" href="img/favicon.ico">
     <link rel="stylesheet" href="style/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -98,6 +115,27 @@
                         <button type="button" id="copyLink" class="copy-link-btn" title="Copy a link to this filtered view">
                             <i class="fas fa-link" aria-hidden="true"></i> <span class="copy-link-label" aria-live="polite">Copy link</span>
                         </button>
+                        <button type="button" id="downloadCsv" class="copy-link-btn" title="Download the players in this view as a CSV file">
+                            <i class="fas fa-download" aria-hidden="true"></i> <span>Download</span>
+                        </button>
+                    </div>
+                    <div class="table-options">
+                        <label class="rows-per-page">
+                            Show
+                            <select id="rowsPerPage" aria-label="Players per page">
+                                <option value="12">12</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                                <option value="all">All</option>
+                            </select>
+                        </label>
+                        <div class="column-picker">
+                            <button type="button" id="columnsBtn" class="copy-link-btn" aria-expanded="false" aria-controls="columnsMenu" title="Show or hide columns">
+                                <i class="fas fa-table-columns" aria-hidden="true"></i> <span>Columns</span>
+                            </button>
+                            <div id="columnsMenu" class="columns-menu" hidden></div>
+                        </div>
                     </div>
                     <div class="pagination-controls">
                         <button id="prevPage" class="page-btn"><i class="fas fa-chevron-left"></i></button>

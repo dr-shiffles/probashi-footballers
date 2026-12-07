@@ -4,7 +4,9 @@
 let playersData = [];
 let filteredData = [];
 let currentPage = 1;
-const rowsPerPage = 12;
+const DEFAULT_PAGE_SIZE = 12;
+let pageSize = DEFAULT_PAGE_SIZE;   // a number, or 'all'
+let currentCSVFilename = 'data/mens.csv';
 
 // Sorting state
 let currentSortColumn = null;
@@ -63,6 +65,8 @@ const SOCIAL_PLATFORMS = [
 
 // Load the page's CSV and build the table
 async function loadCSVData(csvFilename = 'data/mens.csv') {
+    currentCSVFilename = csvFilename;
+
     // Load last update info FIRST (displayRecentUpdates needs it)
     await loadLastUpdateInfo();
 
@@ -436,6 +440,7 @@ function applyFilters() {
     sortFilteredData();   // keep the column sort when filters change
     currentPage = 1;
     updateFilterCount();
+    updateDownloadButton();
     updateTable();
 }
 
@@ -479,6 +484,7 @@ function writeStateToURL() {
         }
     }
 
+    if (pageSize !== DEFAULT_PAGE_SIZE) params.set('per', pageSize);
     if (currentPage > 1) params.set('page', currentPage);
 
     const query = params.toString();
@@ -513,14 +519,185 @@ function restoreStateFromURL() {
         updateSortIcons(currentSortColumn, currentSortDirection);
     }
 
+    const per = params.get('per');
+    if (per) setPageSize(per);
+
     applyFilters();   // filters, sorts, and shows page 1
 
     const page = parseInt(params.get('page'), 10);
-    const totalPages = Math.max(1, Math.ceil(filteredData.length / rowsPerPage));
+    const totalPages = Math.max(1, Math.ceil(filteredData.length / rowsPerPageNow()));
     if (page > 1) {
         currentPage = Math.min(page, totalPages);
         updateTable();
     }
+}
+
+// ---------------------------------------------------------------------------
+// Rows per page: 12 (default), 25, 50, 100 or All. Kept in the link as ?per=
+// ---------------------------------------------------------------------------
+
+// Number of rows on one page right now ("All" = every filtered row)
+function rowsPerPageNow() {
+    return pageSize === 'all' ? Math.max(filteredData.length, 1) : pageSize;
+}
+
+// Accepts '12', '25', '50', '100' or 'all'; anything else is ignored
+function setPageSize(value) {
+    const select = document.getElementById('rowsPerPage');
+    const option = select && [...select.options].find(o => o.value === String(value).toLowerCase());
+    if (!option) return;
+    select.value = option.value;
+    pageSize = option.value === 'all' ? 'all' : parseInt(option.value, 10);
+}
+
+// ---------------------------------------------------------------------------
+// Columns menu: show or hide table columns. Remembered in this browser.
+// ---------------------------------------------------------------------------
+
+const HIDDEN_COLUMNS_KEY = 'pf-hidden-columns';
+const ALWAYS_SHOWN_COLUMNS = [COL.GIVEN_NAMES, COL.LAST_NAME];
+
+function loadHiddenColumns() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY) || '[]');
+        return new Set(saved.filter(i => Number.isInteger(i) && !ALWAYS_SHOWN_COLUMNS.includes(i)));
+    } catch (e) {
+        return new Set();
+    }
+}
+
+function saveHiddenColumns(hidden) {
+    try { localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify([...hidden])); } catch (e) { /* storage off */ }
+}
+
+// Hide columns with one generated style rule (works for every page of rows)
+function applyHiddenColumns(hidden) {
+    let style = document.getElementById('hiddenColumnsStyle');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'hiddenColumnsStyle';
+        document.head.appendChild(style);
+    }
+    style.textContent = [...hidden].map(i =>
+        `#playersTable th:nth-child(${i + 1}), #playersTable td:nth-child(${i + 1}) { display: none; }`
+    ).join('\n');
+
+    const count = document.querySelector('#columnsBtn span');
+    if (count) count.textContent = hidden.size ? `Columns (${hidden.size} hidden)` : 'Columns';
+}
+
+function setupColumnPicker() {
+    const button = document.getElementById('columnsBtn');
+    const menu = document.getElementById('columnsMenu');
+    if (!button || !menu) return;
+
+    const hidden = loadHiddenColumns();
+    const headers = [...document.querySelectorAll('#playersTable thead th')];
+
+    headers.forEach((th, i) => {
+        if (ALWAYS_SHOWN_COLUMNS.includes(i)) return;
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = !hidden.has(i);
+        box.addEventListener('change', () => {
+            if (box.checked) hidden.delete(i); else hidden.add(i);
+            saveHiddenColumns(hidden);
+            applyHiddenColumns(hidden);
+        });
+        label.append(box, ' ' + th.textContent.trim());
+        menu.appendChild(label);
+    });
+
+    const showAll = document.createElement('button');
+    showAll.type = 'button';
+    showAll.className = 'columns-show-all';
+    showAll.textContent = 'Show all columns';
+    showAll.addEventListener('click', () => {
+        hidden.clear();
+        menu.querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = true; });
+        saveHiddenColumns(hidden);
+        applyHiddenColumns(hidden);
+    });
+    menu.appendChild(showAll);
+
+    const setOpen = open => {
+        menu.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+    };
+    button.addEventListener('click', e => {
+        e.stopPropagation();
+        setOpen(menu.hidden);
+    });
+    // Close when clicking elsewhere or pressing Escape
+    document.addEventListener('click', e => {
+        if (!menu.hidden && !menu.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !menu.hidden) { setOpen(false); button.focus(); }
+    });
+
+    applyHiddenColumns(hidden);
+}
+
+// ---------------------------------------------------------------------------
+// Download: saves the players in the current filtered view as a CSV file,
+// in the same 20-column format as data/mens.csv and data/women.csv.
+// ---------------------------------------------------------------------------
+
+// Header row, exactly as in the database files (the schema is fixed at 20 columns)
+const CSV_HEADER = [
+    'Given Names(s)', 'Last Name', 'Positions', 'YYYY', 'MM/DD', 'Age', 'Birthplace',
+    'Citizenship', 'Club Name', 'Country', 'Tier', 'Notes', 'Market Value ', 'NT',
+    'Tier', 'Caps', 'Gls.', 'Socials', 'Last Update', 'Sorting String'
+];
+
+// Quote a value only when it needs it (comma, double quote or line break)
+function csvEscape(value) {
+    const text = value == null ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// e.g. probashi-footballers-men-2026-12-03.csv (adds "-filtered" when a filter is on)
+function downloadFileName() {
+    const gender = currentCSVFilename.includes('women') ? 'women' : 'men';
+    const now = new Date();
+    const date = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0')
+    ].join('-');
+    const isFiltered = FILTERS.some(({ el, allValue }) => el.value !== allValue);
+    return `probashi-footballers-${gender}${isFiltered ? '-filtered' : ''}-${date}.csv`;
+}
+
+// Keep the Download button greyed out when no players match
+function updateDownloadButton() {
+    const button = document.getElementById('downloadCsv');
+    if (button) button.disabled = filteredData.length === 0;
+}
+
+// Save the filtered, sorted rows (all pages, not just the current one) as a CSV file
+function downloadFilteredCSV() {
+    if (filteredData.length === 0) return;
+
+    const lines = [CSV_HEADER.map(csvEscape).join(',')];
+    filteredData.forEach(player => {
+        const fields = CSV_HEADER.map((_, i) => csvEscape(player[i]));
+        lines.push(fields.join(','));
+    });
+
+    // Byte-order mark so Excel reads accented and Bengali names correctly
+    const csv = '\uFEFF' + lines.join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = downloadFileName();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // "Copy link" button: copies the address of the current view
@@ -581,6 +758,20 @@ function setupEventListeners() {
     const copyLinkBtn = document.getElementById('copyLink');
     if (copyLinkBtn) copyLinkBtn.addEventListener('click', copyViewLink);
 
+    const pageSizeSelect = document.getElementById('rowsPerPage');
+    if (pageSizeSelect) {
+        pageSizeSelect.addEventListener('change', () => {
+            setPageSize(pageSizeSelect.value);
+            currentPage = 1;
+            updateTable();
+        });
+    }
+
+    setupColumnPicker();
+
+    const downloadBtn = document.getElementById('downloadCsv');
+    if (downloadBtn) downloadBtn.addEventListener('click', downloadFilteredCSV);
+
     resetFiltersBtn.addEventListener('click', () => {
         FILTERS.forEach(({ el, allValue }) => { el.value = allValue; });
 
@@ -601,7 +792,7 @@ function setupEventListeners() {
     });
 
     nextPageBtn.addEventListener('click', () => {
-        const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+        const totalPages = Math.ceil(filteredData.length / rowsPerPageNow());
         if (currentPage < totalPages) {
             currentPage++;
             updateTable();
@@ -629,8 +820,9 @@ function updateTable() {
     writeStateToURL();
     tableBody.innerHTML = '';
 
-    const startIndex = (currentPage - 1) * rowsPerPage;
-    const endIndex = Math.min(startIndex + rowsPerPage, filteredData.length);
+    const perPage = rowsPerPageNow();
+    const startIndex = (currentPage - 1) * perPage;
+    const endIndex = Math.min(startIndex + perPage, filteredData.length);
 
     filteredData.slice(startIndex, endIndex).forEach(player => {
         const row = document.createElement('tr');
@@ -675,7 +867,7 @@ function updateTable() {
 
 // Update pagination controls
 function updatePagination() {
-    const totalPages = Math.ceil(filteredData.length / rowsPerPage) || 1;
+    const totalPages = Math.ceil(filteredData.length / rowsPerPageNow()) || 1;
     pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
     prevPageBtn.disabled = currentPage <= 1;
     nextPageBtn.disabled = currentPage >= totalPages;
