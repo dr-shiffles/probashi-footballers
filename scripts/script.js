@@ -254,6 +254,66 @@ function renderWithFlags(cell, rawValue) {
         });
 }
 
+// ---------------------------------------------------------------------------
+// Notes may contain a small set of HTML tags (see ALLOWED_NOTE_TAGS).
+// Anything else is removed before display, so a bad or malicious note
+// can never run code or break the page.
+// ---------------------------------------------------------------------------
+
+// Tags kept in notes. Every attribute is removed except a link's href.
+const ALLOWED_NOTE_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'P', 'UL', 'OL', 'LI', 'A']);
+// Tags removed together with their contents
+const DROPPED_NOTE_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'SVG', 'MATH']);
+
+// Turn a note into safe HTML nodes
+function renderNoteHTML(notesText) {
+    const doc = new DOMParser().parseFromString(`<body>${notesText}</body>`, 'text/html');
+    const fragment = document.createDocumentFragment();
+    doc.body.childNodes.forEach(node => {
+        const clean = cleanNoteNode(node);
+        if (clean) fragment.appendChild(clean);
+    });
+    return fragment;
+}
+
+function cleanNoteNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+        return document.createTextNode(node.textContent);
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || DROPPED_NOTE_TAGS.has(node.tagName)) {
+        return null;   // comments, scripts, etc.
+    }
+
+    // Unknown tags (e.g. <span>, <img>) are unwrapped: their text is kept
+    const isAllowed = ALLOWED_NOTE_TAGS.has(node.tagName);
+    const out = isAllowed ? document.createElement(node.tagName) : document.createDocumentFragment();
+
+    if (node.tagName === 'A') {
+        const href = (node.getAttribute('href') || '').trim();
+        if (/^https?:\/\//i.test(href)) {
+            out.setAttribute('href', href);
+            out.setAttribute('target', '_blank');
+            out.setAttribute('rel', 'noopener noreferrer');
+        }
+    }
+
+    node.childNodes.forEach(child => {
+        const clean = cleanNoteNode(child);
+        if (clean) out.appendChild(clean);
+    });
+    return out;
+}
+
+// Plain-text version of a note for one-line places (e.g. the recent updates list)
+function noteToPlainText(notesText) {
+    const doc = new DOMParser().parseFromString(
+        `<body>${notesText
+            .replace(/<br\s*\/?>/gi, ' ')
+            .replace(/<(ul|ol|li|p)(\s[^>]*)?>/gi, ' ')
+            .replace(/<\/(li|p)>/gi, '; ')}</body>`, 'text/html');
+    return doc.body.textContent.replace(/\s*;\s*(;\s*)+/g, '; ').replace(/\s+/g, ' ').replace(/[;\s]+$/, '').trim();
+}
+
 // Notes are hidden behind a button that opens a small popover.
 // Only one popover is open at a time.
 let openNotes = null; // { button, popover }
@@ -290,7 +350,7 @@ function openNotesPopover(button, notesText) {
     const popover = document.createElement('div');
     popover.className = 'notes-popover';
     popover.setAttribute('role', 'dialog');
-    popover.textContent = notesText;
+    popover.appendChild(renderNoteHTML(notesText));
     document.body.appendChild(popover);
 
     // Place it under the button, kept inside the window horizontally
@@ -976,15 +1036,20 @@ function renderRecentUpdatesPage() {
     const start = (recentPage - 1) * RECENT_PAGE_SIZE;
     recentUpdates.slice(start, start + RECENT_PAGE_SIZE).forEach(p => {
         const position = p[COL.POSITIONS] || '-';
-        const notes = p[COL.NOTES] || 'N/A';
+        const notes = p[COL.NOTES] ? noteToPlainText(p[COL.NOTES]) : 'N/A';
         const marketValue = p[COL.MARKET_VALUE] || '—';
 
+        // Built with textContent so nothing from the CSV is read as HTML here
         const li = document.createElement('li');
-        li.innerHTML = `
-        <strong>${getPlayerName(p)}</strong>
-        <span class="update-details">${position} | Current Club: ${formatClub(p)} | Market Value: ${marketValue} | Notes: ${notes}</span>
-        <span class="update-tag">Updated: ${p[COL.LAST_UPDATE]}</span>
-        `;
+        const name = document.createElement('strong');
+        name.textContent = getPlayerName(p);
+        const details = document.createElement('span');
+        details.className = 'update-details';
+        details.textContent = `${position} | Current Club: ${formatClub(p)} | Market Value: ${marketValue} | Notes: ${notes}`;
+        const tag = document.createElement('span');
+        tag.className = 'update-tag';
+        tag.textContent = `Updated: ${p[COL.LAST_UPDATE]}`;
+        li.append(name, details, tag);
         recentContainer.appendChild(li);
     });
 

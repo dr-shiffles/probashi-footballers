@@ -938,7 +938,32 @@ th.active-sort {
     font-size: 14px;
     line-height: 1.5;
     color: #333;
-    white-space: pre-wrap;
+    max-height: 60vh;   /* long notes scroll inside the popover */
+    overflow-y: auto;
+}
+
+/* HTML allowed in notes: <b>, <i>, <u>, <br>, <p>, <ul>/<ol>/<li>, <a> */
+.notes-popover p {
+    margin: 0 0 8px;
+}
+
+.notes-popover ul,
+.notes-popover ol {
+    margin: 4px 0 8px;
+    padding-left: 20px;
+}
+
+.notes-popover li {
+    margin: 2px 0;
+}
+
+.notes-popover > :last-child {
+    margin-bottom: 0;
+}
+
+.notes-popover a {
+    color: var(--brand);
+    text-decoration: underline;
 }
 
 /* "Status Unknown" in the Last Update column */
