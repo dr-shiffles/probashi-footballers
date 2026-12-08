@@ -77,6 +77,25 @@ When changes are pushed to this folder, a **GitHub Action** automatically:
 
 This timestamp is displayed at the bottom of the website to show when the database was last modified.
 
+### Data check
+
+A second GitHub Action (**Validate Player Data**) checks both CSV files on every push and pull request that changes them, on any branch. It fails if a row:
+
+- doesn't have exactly 20 fields
+- has a line break inside a cell (use `<br>` in Notes)
+- has an empty cell, or the wrong blank marker for its column (`??`, `~~~` or `-`, see above)
+- has a badly formatted year (`YYYY`), birth date (`MM/DD`), age, caps, goals or Last Update
+- uses an unknown country code, or a FIFA code where an ISO code belongs (or the other way round)
+- has a Sorting String that doesn't match `Country,Last Name,Given Names,YYYY,Club Name`
+
+Each problem is shown on the matching line of the file in the commit or pull request. It also warns (without failing) when an unattached or retired player has a club country other than `~~~`. Country codes come from `scripts/countries.js`, the list the website uses; add a new country there if it's missing.
+
+To run the same check on your computer before pushing (Python 3, nothing to install):
+
+```
+python3 .github/scripts/validate_data.py
+```
+
 ## Check Website Was Updated
 
 After editing and pushing:
