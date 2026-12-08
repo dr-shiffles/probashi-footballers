@@ -13,6 +13,7 @@ data/
 ├── mens.csv           # Men's player database
 ├── women.csv          # Women's player database
 ├── lastUpdate.json    # Auto-updated timestamp file
+├── LLM-PROMPT.md      # Full schema and formatting rules (used as the AI assistant's instructions)
 └── README.md          # This file
 ```
 
@@ -24,9 +25,21 @@ Please use a spreadsheet editor to edit these files. **LibreOffice Calc** is rec
 
 1. Open the `.csv` file in LibreOffice Calc (or another spreadsheet editor)
 2. Add or update player rows as needed
-3. Ensure formulas in columns **F** and **R** are applied to all rows
+3. Ensure formulas in columns **F** (Age) and **T** (Sorting String) are applied to all rows
 4. Save the file as `.csv` (UTF-8 encoding recommended)
 5. Commit and push the changes
+
+## Schema Quick Reference
+
+Each file has exactly **20 columns**, one player per line. The full rules are in [`LLM-PROMPT.md`](LLM-PROMPT.md).
+
+- **Country codes:** `Birthplace` and `Citizenship` use ISO 3166-1 alpha-3 codes (e.g. BGD, USA, CHE). `Country` (club) and `NT` use FIFA codes (e.g. BAN, USA, SUI). England, Scotland and Wales use ENG, SCO and WAL in every column.
+- **National team level:** the second `Tier` column (column O) is the national team level (Senior, U20, etc.). The website labels it "Level"; the header in the file stays `Tier`.
+- **Notes (column L):** plain text or limited HTML: `<br>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<p>`, `<ul>`, `<ol>`, `<li>`, and `<a href="https://...">`. Other tags are removed by the website. **Keep each note on one line** (use `<br>`, never press Enter inside the cell), or the row will break.
+- **Last Update:** set to the date the row was changed (YYYY-MM-DD).
+- **Blank values:** never leave a cell empty. Use `??` for unknown birth year, birth date or age, `~~~` for the club country of unattached players, and `-` for everything else.
+
+The website's **Download** button exports filtered players in this same 20-column format, so a downloaded file can be compared with or pasted back into these files.
 
 ## Formulas to Use
 
@@ -38,8 +51,8 @@ Place this in cell **F2** and autofill down:
 - Calculates age based on birth date (month/day in column E, year in column D)  
 - Falls back to `??` if data is missing or invalid
 
-### Sorting Helper (Column R)
-Place this in cell **R2** and autofill down:
+### Sorting Helper (Column T)
+Place this in cell **T2** and autofill down:
 
 `=J2&","&B2&","&A2&","&D2&","&I2`
 
@@ -51,7 +64,7 @@ To make manual editing easier:
 
 1. Select Row 1
 2. Apply **AutoFilter**
-3. Sort column **R** in Ascending order
+3. Sort column **T** in Ascending order
 
 This groups similar players together and makes the file easy to read.
 

@@ -81,19 +81,19 @@ Column notes:
 3. Positions — 2/3-letter codes; multiple values comma-separated and quoted, e.g. "RW, CF".
 4. YYYY — 4-digit year, always quoted as text, e.g. "2007". Use ?? if unknown.
 5. MM/DD — 2-digit month/day, always quoted, e.g. "02/24". Use ?? if unknown.
-6. Age — integer; blank if unknown.
+6. Age — integer; ?? if unknown (the spreadsheet Age formula outputs ??).
 7. Birthplace — ISO 3166-1 alpha-3 country code, e.g. BGD, USA, AUS. Use - if unknown. (See Country Code Conventions.)
 8. Citizenship — comma-separated ISO 3166-1 alpha-3 codes; quote, e.g. "HND, USA". Use - if unknown.
 9. Club Name — quote if it contains a comma or double-quote; escape " as "".
 10. Country — FIFA 3-letter code of the country the club plays in (e.g. ENG, BAN, USA, SUI, POR). Use ~~~ when unattached.
 11. Tier (CLUB tier) — league tier of the club. Values seen: 1–13, YA, AM, CL, FS, F1, -, ~~~.
-12. Notes — free text; ALWAYS quote (frequently contains commas/quotes).
-13. Market Value — format €<number><k|m>, or blank.
+12. Notes — free text or limited HTML (see Notes Formatting); ALWAYS quote. Must stay on ONE line: never put a line break inside a note.
+13. Market Value — format €<number><k|m>, or - if unknown.
 14. NT — national team represented, as a FIFA 3-letter code (e.g. BAN, AUS, NMI); use - if none.
 15. Tier (NT tier, shown on the website as "Level") — Senior, U23, U20, U19, U18, U17, U16, U15, U23/U20, Futsal; use - if none.
 16. Caps — integer or -.
 17. Gls. — integer or -.
-18. Socials — a single URL (Instagram/Facebook) or blank.
+18. Socials — a single URL (Instagram/Facebook) or - if none.
 19. Last Update — YYYY-MM-DD, or the literal string Status Unknown.
 20. Sorting String — constructed as:
     Country,Last Name,Given Names,YYYY,Club Name
@@ -102,8 +102,8 @@ Column notes:
 Rules:
 - Quote any field containing a comma, double-quote, or newline.
 - Escape embedded double-quotes by doubling them ("" inside a quoted field).
-- Unknown/absent values: use the same convention as the existing file for that column
-  (?? for unknown date parts, - for unknown enum fields, ~~~ for unattached club country).
+- Unknown/absent values: follow the Null / Blank Value Convention below
+  (?? for unknown birth year, birth date and age; ~~~ for unattached club country; - for everything else).
 - Output must be exactly 20 fields per row. Verify count before emitting.
 - Emit the CSV inside a single fenced code block and nothing else.
   
@@ -132,7 +132,7 @@ Rules:
    * `Country`: Country where the club competes using FIFA 3-letter codes (e.g. SUI not CHE, POR not PRT, SIN not SGP, UAE not ARE). This is the country where the club is located in, not the citizenship or residency of the player. If the league covers 2 countries, confirm what it should be. 
    * `Tier`: Use `YA` for Youth/Academy teams, `AM` for Amateur, `CL` for College/University, or numeric tier (1-12) if explicitly specified for a senior team.
 	   * In the case for Youth/Academy teams, if a senior team exists, then use the name of the senior team in the club name field, and the tier of the senior team in the tier field, and explain in the Notes field where the player plays at. For example, if a player plays for the U21 academy of a English Premier League Team, `Club Name` will be the name of the parent club in the Premier Leauge, `Tier` will be `1`. In the `Notes` field, explain that the player is with the U21 team (e.g. `"Plays for U21 team, parent club in ENG-1"`)
-   * `Notes`: If the player plays for a specific youth side (e.g., U16/U17) or specific league, detail it here (e.g., "Plays for U16 team in CJSL D1").
+   * `Notes`: If the player plays for a specific youth side (e.g., U16/U17) or specific league, detail it here (e.g., "Plays for U16 team in CJSL D1"). Format notes as described in Notes Formatting.
 
 5. **National Team Info (NT, Tier, Caps, Gls.):**
    * `NT` uses FIFA 3-letter codes (e.g. BAN, AUS, TRI). The second `Tier` column (NT tier) is labelled "Level" on the website; the CSV header stays `Tier`.
@@ -148,8 +148,7 @@ Rules:
    
 8. **Market Value:**
    * Manually entered Transfermarkt market value in EUR, e.g. `€1.2m`, `€450k`, `€0`.
-   * If unknown or not listed, enter `—` (em dash).
-   * Leave blank only if the field is deliberately not yet reviewed.
+   * If unknown or not listed, enter `-`.
 
 ## Country Code Conventions
 
@@ -192,19 +191,48 @@ After you read through this, wait for further instructions for me to start givin
 
 Once you are given the player information. Generate the CSV line, and the change log
 
+## Notes Formatting
+
+The website shows the `Notes` field in a pop-up and renders a limited set of HTML tags in it.
+
+Allowed tags (everything else is stripped by the website):
+
+| Tag | Use |
+|---|---|
+| `<br>` | Line break. `<br><br>` for a blank line. |
+| `<b>` / `<strong>` | Bold, e.g. section labels such as `<b>Previous Clubs:</b>` |
+| `<i>` / `<em>` | Italic |
+| `<u>` | Underline |
+| `<p>` | Paragraph |
+| `<ul>` / `<ol>` with `<li>` | Bulleted / numbered lists |
+| `<a href="https://...">` | Link to a source. Only `http://` or `https://` links work; they open in a new tab. |
+
+Rules:
+- The whole note stays on **one line** in the CSV. Use `<br>` for line breaks. A real line break inside the field splits the player into broken rows.
+- Wrap the note in double quotes, as before. Any double quote inside the note must be doubled, e.g. `<a href=""https://example.com"">source</a>`.
+- No other attributes (style, class, onclick, etc.) and no other tags (img, span, script, etc.). They are removed on the website.
+- Plain-text notes without HTML are still fine.
+- The "Most Recently Added/Updated Players" list on the website shows a one-line plain-text version of the note.
+- If past clubs are listed, follow the example below: a `<b>Previous Clubs:</b>` label, then a bulleted list with one club per item, years, and any loan details.
+
+Example (Hamza Dewan Choudhury):
+
+```
+"Cap Tied as of March 25, 2025.<br>Eligible for Bangladesh through Bangladeshi mother.<br><br><b>Previous Clubs:</b><ul><li>Leicester City F.C. (2015–2026)</li><li>Burton Albion F.C. (2016-2017) - Loan from Leicester City F.C.</li><li>Watford F.C. (2022-2023) - Loan from Leicester City F.C.</li><li>Sheffield United F.C. (2025) - Loan from Leicester City F.C.</li></ul>"
+```
+
 ## Null / Blank Value Convention
 
-Use a single hyphen `-` (U+002D) for ALL blank, unknown, or not-applicable cells.
-Never emit an empty field, `??`, `~~~`, `—`, `N/A`, or whitespace-only cells.
+Never leave a cell empty. Use these markers for blank, unknown, or not-applicable values:
 
-This applies to every column except where a more specific rule below overrides it:
+| Marker | Columns | Meaning |
+|---|---|---|
+| `??` | `YYYY`, `MM/DD`, `Age` | Unknown birth year / birth date / age (the spreadsheet Age formula outputs `??`) |
+| `~~~` | `Country` (club) | Player is unattached (no club). Also used as the first part of the Sorting String. |
+| `-` | every other column: `Positions`, `Birthplace`, `Citizenship`, `Club Tier`, `Notes`, `Market Value`, `NT`, `NT Tier`, `Caps`, `Gls.`, `Socials` | Unknown, empty, or not applicable |
 
-- `YYYY` and `MM/DD`: use `-` when unknown (do NOT use `??`).
-- `Age`, `Caps`, `Gls.`: use `-` when unknown.
-- `Birthplace`, `Citizenship`, `Notes`, `Socials`, `Market Value`: use `-` when empty.
-- `Country`, `Club Tier`, `NT`, `NT Tier`: use `-` when not applicable.
-- `Sorting String`: always fully populated; never `-` on its own.
+- Never use an empty field, `—` (em dash), `N/A`, `Unknown`, or whitespace-only cells.
+- `Sorting String` is always fully populated.
+- `Last Update` is always a date (YYYY-MM-DD) or the literal `Status Unknown`.
 
-Rationale: a single sentinel makes row validation trivial (`awk -F, 'NF!=20'`)
-and prevents the trailing-comma corruption seen in the current `mens.csv`,
-where empty cells were emitted as bare `,,` and pushed rows to 21–23 fields.
+Rationale: one marker per kind of blank keeps the data consistent for the website's filters and prevents the trailing-comma corruption seen in older versions of `mens.csv`, where empty cells were emitted as bare `,,` and pushed rows to 21–23 fields.
