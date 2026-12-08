@@ -87,7 +87,7 @@ Column notes:
 9. Club Name — quote if it contains a comma or double-quote; escape " as "".
 10. Country — FIFA 3-letter code of the country the club plays in (e.g. ENG, BAN, USA, SUI, POR). Use ~~~ when unattached.
 11. Tier (CLUB tier) — league tier of the club. Values seen: 1–13, YA, AM, CL, FS, F1, -, ~~~.
-12. Notes — free text; ALWAYS quote (frequently contains commas/quotes).
+12. Notes — free text or limited HTML (see Notes Formatting); ALWAYS quote. Must stay on ONE line: never put a line break inside a note.
 13. Market Value — format €<number><k|m>, or blank.
 14. NT — national team represented, as a FIFA 3-letter code (e.g. BAN, AUS, NMI); use - if none.
 15. Tier (NT tier, shown on the website as "Level") — Senior, U23, U20, U19, U18, U17, U16, U15, U23/U20, Futsal; use - if none.
@@ -132,7 +132,7 @@ Rules:
    * `Country`: Country where the club competes using FIFA 3-letter codes (e.g. SUI not CHE, POR not PRT, SIN not SGP, UAE not ARE). This is the country where the club is located in, not the citizenship or residency of the player. If the league covers 2 countries, confirm what it should be. 
    * `Tier`: Use `YA` for Youth/Academy teams, `AM` for Amateur, `CL` for College/University, or numeric tier (1-12) if explicitly specified for a senior team.
 	   * In the case for Youth/Academy teams, if a senior team exists, then use the name of the senior team in the club name field, and the tier of the senior team in the tier field, and explain in the Notes field where the player plays at. For example, if a player plays for the U21 academy of a English Premier League Team, `Club Name` will be the name of the parent club in the Premier Leauge, `Tier` will be `1`. In the `Notes` field, explain that the player is with the U21 team (e.g. `"Plays for U21 team, parent club in ENG-1"`)
-   * `Notes`: If the player plays for a specific youth side (e.g., U16/U17) or specific league, detail it here (e.g., "Plays for U16 team in CJSL D1").
+   * `Notes`: If the player plays for a specific youth side (e.g., U16/U17) or specific league, detail it here (e.g., "Plays for U16 team in CJSL D1"). Format notes as described in Notes Formatting.
 
 5. **National Team Info (NT, Tier, Caps, Gls.):**
    * `NT` uses FIFA 3-letter codes (e.g. BAN, AUS, TRI). The second `Tier` column (NT tier) is labelled "Level" on the website; the CSV header stays `Tier`.
@@ -191,6 +191,36 @@ If you are not sure of a country's FIFA or ISO code, flag it for review. Do not 
 After you read through this, wait for further instructions for me to start giving you player information. 
 
 Once you are given the player information. Generate the CSV line, and the change log
+
+## Notes Formatting
+
+The website shows the `Notes` field in a pop-up and renders a limited set of HTML tags in it.
+
+Allowed tags (everything else is stripped by the website):
+
+| Tag | Use |
+|---|---|
+| `<br>` | Line break. `<br><br>` for a blank line. |
+| `<b>` / `<strong>` | Bold, e.g. section labels such as `<b>Previous Clubs:</b>` |
+| `<i>` / `<em>` | Italic |
+| `<u>` | Underline |
+| `<p>` | Paragraph |
+| `<ul>` / `<ol>` with `<li>` | Bulleted / numbered lists |
+| `<a href="https://...">` | Link to a source. Only `http://` or `https://` links work; they open in a new tab. |
+
+Rules:
+- The whole note stays on **one line** in the CSV. Use `<br>` for line breaks. A real line break inside the field splits the player into broken rows.
+- Wrap the note in double quotes, as before. Any double quote inside the note must be doubled, e.g. `<a href=""https://example.com"">source</a>`.
+- No other attributes (style, class, onclick, etc.) and no other tags (img, span, script, etc.). They are removed on the website.
+- Plain-text notes without HTML are still fine.
+- The "Most Recently Added/Updated Players" list on the website shows a one-line plain-text version of the note.
+- If past clubs are listed, follow the example below: a `<b>Previous Clubs:</b>` label, then a bulleted list with one club per item, years, and any loan details.
+
+Example (Hamza Dewan Choudhury):
+
+```
+"Cap Tied as of March 25, 2025.<br>Eligible for Bangladesh through Bangladeshi mother.<br><br><b>Previous Clubs:</b><ul><li>Leicester City F.C. (2015–2026)</li><li>Burton Albion F.C. (2016-2017) - Loan from Leicester City F.C.</li><li>Watford F.C. (2022-2023) - Loan from Leicester City F.C.</li><li>Sheffield United F.C. (2025) - Loan from Leicester City F.C.</li></ul>"
+```
 
 ## Null / Blank Value Convention
 
