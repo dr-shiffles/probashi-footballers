@@ -81,19 +81,19 @@ Column notes:
 3. Positions — 2/3-letter codes; multiple values comma-separated and quoted, e.g. "RW, CF".
 4. YYYY — 4-digit year, always quoted as text, e.g. "2007". Use ?? if unknown.
 5. MM/DD — 2-digit month/day, always quoted, e.g. "02/24". Use ?? if unknown.
-6. Age — integer; blank if unknown.
+6. Age — integer; ?? if unknown (the spreadsheet Age formula outputs ??).
 7. Birthplace — ISO 3166-1 alpha-3 country code, e.g. BGD, USA, AUS. Use - if unknown. (See Country Code Conventions.)
 8. Citizenship — comma-separated ISO 3166-1 alpha-3 codes; quote, e.g. "HND, USA". Use - if unknown.
 9. Club Name — quote if it contains a comma or double-quote; escape " as "".
 10. Country — FIFA 3-letter code of the country the club plays in (e.g. ENG, BAN, USA, SUI, POR). Use ~~~ when unattached.
 11. Tier (CLUB tier) — league tier of the club. Values seen: 1–13, YA, AM, CL, FS, F1, -, ~~~.
 12. Notes — free text or limited HTML (see Notes Formatting); ALWAYS quote. Must stay on ONE line: never put a line break inside a note.
-13. Market Value — format €<number><k|m>, or blank.
+13. Market Value — format €<number><k|m>, or - if unknown.
 14. NT — national team represented, as a FIFA 3-letter code (e.g. BAN, AUS, NMI); use - if none.
 15. Tier (NT tier, shown on the website as "Level") — Senior, U23, U20, U19, U18, U17, U16, U15, U23/U20, Futsal; use - if none.
 16. Caps — integer or -.
 17. Gls. — integer or -.
-18. Socials — a single URL (Instagram/Facebook) or blank.
+18. Socials — a single URL (Instagram/Facebook) or - if none.
 19. Last Update — YYYY-MM-DD, or the literal string Status Unknown.
 20. Sorting String — constructed as:
     Country,Last Name,Given Names,YYYY,Club Name
@@ -102,8 +102,8 @@ Column notes:
 Rules:
 - Quote any field containing a comma, double-quote, or newline.
 - Escape embedded double-quotes by doubling them ("" inside a quoted field).
-- Unknown/absent values: use the same convention as the existing file for that column
-  (?? for unknown date parts, - for unknown enum fields, ~~~ for unattached club country).
+- Unknown/absent values: follow the Null / Blank Value Convention below
+  (?? for unknown birth year, birth date and age; ~~~ for unattached club country; - for everything else).
 - Output must be exactly 20 fields per row. Verify count before emitting.
 - Emit the CSV inside a single fenced code block and nothing else.
   
@@ -148,8 +148,7 @@ Rules:
    
 8. **Market Value:**
    * Manually entered Transfermarkt market value in EUR, e.g. `€1.2m`, `€450k`, `€0`.
-   * If unknown or not listed, enter `—` (em dash).
-   * Leave blank only if the field is deliberately not yet reviewed.
+   * If unknown or not listed, enter `-`.
 
 ## Country Code Conventions
 
@@ -224,17 +223,16 @@ Example (Hamza Dewan Choudhury):
 
 ## Null / Blank Value Convention
 
-Use a single hyphen `-` (U+002D) for ALL blank, unknown, or not-applicable cells.
-Never emit an empty field, `??`, `~~~`, `—`, `N/A`, or whitespace-only cells.
+Never leave a cell empty. Use these markers for blank, unknown, or not-applicable values:
 
-This applies to every column except where a more specific rule below overrides it:
+| Marker | Columns | Meaning |
+|---|---|---|
+| `??` | `YYYY`, `MM/DD`, `Age` | Unknown birth year / birth date / age (the spreadsheet Age formula outputs `??`) |
+| `~~~` | `Country` (club) | Player is unattached (no club). Also used as the first part of the Sorting String. |
+| `-` | every other column: `Positions`, `Birthplace`, `Citizenship`, `Club Tier`, `Notes`, `Market Value`, `NT`, `NT Tier`, `Caps`, `Gls.`, `Socials` | Unknown, empty, or not applicable |
 
-- `YYYY` and `MM/DD`: use `-` when unknown (do NOT use `??`).
-- `Age`, `Caps`, `Gls.`: use `-` when unknown.
-- `Birthplace`, `Citizenship`, `Notes`, `Socials`, `Market Value`: use `-` when empty.
-- `Country`, `Club Tier`, `NT`, `NT Tier`: use `-` when not applicable.
-- `Sorting String`: always fully populated; never `-` on its own.
+- Never use an empty field, `—` (em dash), `N/A`, `Unknown`, or whitespace-only cells.
+- `Sorting String` is always fully populated.
+- `Last Update` is always a date (YYYY-MM-DD) or the literal `Status Unknown`.
 
-Rationale: a single sentinel makes row validation trivial (`awk -F, 'NF!=20'`)
-and prevents the trailing-comma corruption seen in the current `mens.csv`,
-where empty cells were emitted as bare `,,` and pushed rows to 21–23 fields.
+Rationale: one marker per kind of blank keeps the data consistent for the website's filters and prevents the trailing-comma corruption seen in older versions of `mens.csv`, where empty cells were emitted as bare `,,` and pushed rows to 21–23 fields.

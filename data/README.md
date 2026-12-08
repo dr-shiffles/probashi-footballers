@@ -37,6 +37,7 @@ Each file has exactly **20 columns**, one player per line. The full rules are in
 - **National team level:** the second `Tier` column (column O) is the national team level (Senior, U20, etc.). The website labels it "Level"; the header in the file stays `Tier`.
 - **Notes (column L):** plain text or limited HTML: `<br>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<p>`, `<ul>`, `<ol>`, `<li>`, and `<a href="https://...">`. Other tags are removed by the website. **Keep each note on one line** (use `<br>`, never press Enter inside the cell), or the row will break.
 - **Last Update:** set to the date the row was changed (YYYY-MM-DD).
+- **Blank values:** never leave a cell empty. Use `??` for unknown birth year, birth date or age, `~~~` for the club country of unattached players, and `-` for everything else.
 
 The website's **Download** button exports filtered players in this same 20-column format, so a downloaded file can be compared with or pasted back into these files.
 
