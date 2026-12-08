@@ -21,7 +21,8 @@ const COL = {
     GOALS: 16,
     SOCIALS: 17,
     LAST_UPDATE: 18,
-    SORT_KEY: 19       // hidden "Sorting String" column
+    SORT_KEY: 19,      // hidden "Sorting String" column
+    PLAYER_ID: 20      // hidden permanent ID, e.g. M0001 / W0001
 };
 
 // Parse CSV text into an array of rows (handles quoted fields and "" escapes)

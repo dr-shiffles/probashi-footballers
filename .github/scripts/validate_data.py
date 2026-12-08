@@ -24,25 +24,27 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DEFAULT_FILES = ['data/mens.csv', 'data/women.csv']
 COUNTRIES_JS = os.path.join(REPO_ROOT, 'scripts', 'countries.js')
 
-# The 20 columns, in order (compared without surrounding spaces:
+# The 21 columns, in order (compared without surrounding spaces:
 # mens.csv has "Market Value " with a trailing space, women.csv does not)
 HEADER = [
     'Given Names(s)', 'Last Name', 'Positions', 'YYYY', 'MM/DD', 'Age', 'Birthplace',
     'Citizenship', 'Club Name', 'Country', 'Tier', 'Notes', 'Market Value', 'NT',
-    'Tier', 'Caps', 'Gls.', 'Socials', 'Last Update', 'Sorting String'
+    'Tier', 'Caps', 'Gls.', 'Socials', 'Last Update', 'Sorting String', 'Player ID'
 ]
 # Readable column names for messages (the two "Tier" columns are told apart)
 COLUMN_NAMES = HEADER[:10] + ['Tier (club)'] + HEADER[11:14] + ['Tier (NT level)'] + HEADER[15:]
 
 (GIVEN, LAST, POSITIONS, YEAR, BIRTH_DATE, AGE, BIRTHPLACE, CITIZENSHIP, CLUB, COUNTRY,
- TIER, NOTES, MARKET_VALUE, NT, NT_TIER, CAPS, GOALS, SOCIALS, LAST_UPDATE, SORT_KEY) = range(20)
+ TIER, NOTES, MARKET_VALUE, NT, NT_TIER, CAPS, GOALS, SOCIALS, LAST_UPDATE, SORT_KEY,
+ PLAYER_ID) = range(21)
 
 # The blank marker each column uses (Null / Blank Value Convention in LLM-PROMPT.md).
 # Names are always filled in, so they have no marker.
 BLANK_MARKER = {YEAR: '??', BIRTH_DATE: '??', AGE: '??', COUNTRY: '~~~'}
-NO_BLANK = {GIVEN, LAST, CLUB, LAST_UPDATE, SORT_KEY}
+NO_BLANK = {GIVEN, LAST, CLUB, LAST_UPDATE, SORT_KEY, PLAYER_ID}
 # Values that look like "nothing here" and so must be the column's own marker
 BLANK_LIKE = re.compile(r'^[-~?—–]+$')
+PLAYER_ID_PATTERN = re.compile(r'[MW]\d{4}')
 BLANK_WORDS = {'N/A', 'NA', 'UNKNOWN', 'NONE', 'NULL', 'TBD', 'TBA', 'NIL'}
 
 # Home nations: allowed in every code column (data/README.md)
@@ -131,7 +133,7 @@ def valid_date(year, month, day):
 
 
 def check_row(row, report, line):
-    """Check one 20-field row. report(line, message, column=None, warning=False)."""
+    """Check one 21-field row. report(line, message, column=None, warning=False)."""
     # A cell with a line-break, empty or blank-marker problem gets only that one
     # message, not a second "wrong format" message for the same value
     flagged = set()
@@ -221,6 +223,11 @@ def check_row(row, report, line):
     if row[SORT_KEY] != expected:
         error(SORT_KEY, f'"{row[SORT_KEY]}" does not match the row; expected "{expected}"')
 
+    # Player ID: M0001 (men) or W0001 (women). Uniqueness is checked per file.
+    player_id = row[PLAYER_ID].strip()
+    if player_id and not PLAYER_ID_PATTERN.fullmatch(player_id):
+        error(PLAYER_ID, f'"{player_id}" should be M or W followed by 4 digits, e.g. M0123')
+
     # Unattached / retired players use ~~~ as their club country (warning only)
     club = row[CLUB].strip().lower()
     if club in ('unattached', 'retired') and country != '~~~':
@@ -255,6 +262,9 @@ def check_file(path):
     # Split on \n / \r only (str.splitlines would also split on rare Unicode breaks)
     reader = csv.reader(io.StringIO(text, newline=''))
     previous_end = 0
+    seen_ids = {}   # Player ID -> line
+    base = os.path.basename(path).lower()
+    id_prefix = 'W' if base.startswith('women') else 'M' if base.startswith('men') else None
     for row in reader:
         start = previous_end + 1     # first line of this row in the file
         previous_end = reader.line_num
@@ -271,7 +281,7 @@ def check_file(path):
         if start == 1:
             names = [v.strip() for v in row]
             if names != HEADER:
-                errors.append((1, f'header row does not match the 20-column schema: '
+                errors.append((1, f'header row does not match the {len(HEADER)}-column schema: '
                                   f'expected {",".join(HEADER)}'))
             continue
 
@@ -288,6 +298,16 @@ def check_file(path):
             continue
 
         check_row(row, row_report, start)
+
+        # Player IDs: one prefix per file, never shared by two rows
+        player_id = row[PLAYER_ID].strip()
+        if PLAYER_ID_PATTERN.fullmatch(player_id):
+            if id_prefix and player_id[0] != id_prefix:
+                row_report(start, f'Player ID: "{player_id}" should start with "{id_prefix}" in this file')
+            if player_id in seen_ids:
+                row_report(start, f'Player ID: "{player_id}" is already used on line {seen_ids[player_id]}')
+            else:
+                seen_ids[player_id] = start
 
     return errors, warnings
 

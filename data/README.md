@@ -24,22 +24,23 @@ Please use a spreadsheet editor to edit these files. **LibreOffice Calc** is rec
 ### Editing Checklist
 
 1. Open the `.csv` file in LibreOffice Calc (or another spreadsheet editor)
-2. Add or update player rows as needed
+2. Add or update player rows as needed. A new player gets the next unused Player ID in column **U** (see below)
 3. Ensure formulas in columns **F** (Age) and **T** (Sorting String) are applied to all rows
 4. Save the file as `.csv` (UTF-8 encoding recommended)
 5. Commit and push the changes
 
 ## Schema Quick Reference
 
-Each file has exactly **20 columns**, one player per line. The full rules are in [`LLM-PROMPT.md`](LLM-PROMPT.md).
+Each file has exactly **21 columns**, one player per line. The full rules are in [`LLM-PROMPT.md`](LLM-PROMPT.md).
 
 - **Country codes:** `Birthplace` and `Citizenship` use ISO 3166-1 alpha-3 codes (e.g. BGD, USA, CHE). `Country` (club) and `NT` use FIFA codes (e.g. BAN, USA, SUI). England, Scotland and Wales use ENG, SCO and WAL in every column.
 - **National team level:** the second `Tier` column (column O) is the national team level (Senior, U20, etc.). The website labels it "Level"; the header in the file stays `Tier`.
 - **Notes (column L):** plain text or limited HTML: `<br>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<p>`, `<ul>`, `<ol>`, `<li>`, and `<a href="https://...">`. Other tags are removed by the website. **Keep each note on one line** (use `<br>`, never press Enter inside the cell), or the row will break.
 - **Last Update:** set to the date the row was changed (YYYY-MM-DD).
+- **Player ID (column U):** a permanent ID for each player: `M` + 4 digits in `mens.csv` (e.g. `M0123`), `W` + 4 digits in `women.csv`. A new player gets the highest ID in the file plus one. Never change or reuse an ID, even when a player is renamed, moves club or is removed. It is not shown in the table, but is included in downloads.
 - **Blank values:** never leave a cell empty. Use `??` for unknown birth year, birth date or age, `~~~` for the club country of unattached players, and `-` for everything else.
 
-The website's **Download** button exports filtered players in this same 20-column format, so a downloaded file can be compared with or pasted back into these files.
+The website's **Download** button exports filtered players in this same 21-column format, so a downloaded file can be compared with or pasted back into these files.
 
 ## Formulas to Use
 
@@ -81,12 +82,13 @@ This timestamp is displayed at the bottom of the website to show when the databa
 
 A second GitHub Action (**Validate Player Data**) checks both CSV files on every push and pull request that changes them, on any branch. It fails if a row:
 
-- doesn't have exactly 20 fields
+- doesn't have exactly 21 fields
 - has a line break inside a cell (use `<br>` in Notes)
 - has an empty cell, or the wrong blank marker for its column (`??`, `~~~` or `-`, see above)
 - has a badly formatted year (`YYYY`), birth date (`MM/DD`), age, caps, goals or Last Update
 - uses an unknown country code, or a FIFA code where an ISO code belongs (or the other way round)
 - has a Sorting String that doesn't match `Country,Last Name,Given Names,YYYY,Club Name`
+- has a Player ID that is missing, badly formatted, has the wrong letter for the file, or is used twice
 
 Each problem is shown on the matching line of the file in the commit or pull request. It also warns (without failing) when an unattached or retired player has a club country other than `~~~`. Country codes come from `scripts/countries.js`, the list the website uses; add a new country there if it's missing.
 
