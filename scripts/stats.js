@@ -8,7 +8,7 @@ let womenData = [];
 // Position categories mapping
 const positionCategories = {
     'Forwards': ['ST', 'CF', 'FW'],
-    'Midfielders': ['LM', 'CM', 'CAM', 'CDM', 'RM', 'MF'],
+    'Midfielders': ['LM', 'CM', 'CAM', 'CDM', 'AM', 'DM', 'RM', 'MF'],
     'Defenders': ['LB', 'CB', 'RB', 'DF'],
     'Wingers': ['LW', 'RW', 'LWB', 'RWB'],
     'Goalkeepers': ['GK']
@@ -69,7 +69,7 @@ function showStatsUpdated(updateData) {
 // Positions listed for a player (column can hold several, comma-separated)
 function getPlayerPositions(player) {
     const positionField = player[COL.POSITIONS] || '';
-    return positionField.split(',').map(pos => pos.trim()).filter(pos => pos && pos !== '??' && pos !== 'Unknown');
+    return positionField.split(',').map(pos => pos.trim()).filter(pos => !isBlankCode(pos));   // ??, -, Unknown, etc. mean no position
 }
 
 // Which category a single position code belongs to
@@ -182,6 +182,11 @@ function displayStats() {
         safeSetText(`${rowId}Men`, menStats.positions[position] || 0);
         safeSetText(`${rowId}Women`, womenStats.positions[position] || 0);
     }
+
+    // The "Unknown" row (id otherRow) covers players with no position listed
+    // as well as position codes that fit none of the categories above
+    safeSetText('otherRowMen', menStats.positions['Other'] + menStats.positions['Unknown']);
+    safeSetText('otherRowWomen', womenStats.positions['Other'] + womenStats.positions['Unknown']);
 
     renderAllLeaderboards();
 }
