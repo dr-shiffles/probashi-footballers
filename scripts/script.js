@@ -702,14 +702,14 @@ function setupColumnPicker() {
 
 // ---------------------------------------------------------------------------
 // Download: saves the players in the current filtered view as a CSV file,
-// in the same 20-column format as data/mens.csv and data/women.csv.
+// in the same 21-column format as data/mens.csv and data/women.csv.
 // ---------------------------------------------------------------------------
 
-// Header row, exactly as in the database files (the schema is fixed at 20 columns)
+// Header row, exactly as in the database files (the schema is fixed at 21 columns)
 const CSV_HEADER = [
     'Given Names(s)', 'Last Name', 'Positions', 'YYYY', 'MM/DD', 'Age', 'Birthplace',
     'Citizenship', 'Club Name', 'Country', 'Tier', 'Notes', 'Market Value ', 'NT',
-    'Tier', 'Caps', 'Gls.', 'Socials', 'Last Update', 'Sorting String'
+    'Tier', 'Caps', 'Gls.', 'Socials', 'Last Update', 'Sorting String', 'Player ID'
 ];
 
 // Quote a value only when it needs it (comma, double quote or line break)
@@ -887,7 +887,7 @@ function updateTable() {
     filteredData.slice(startIndex, endIndex).forEach(player => {
         const row = document.createElement('tr');
 
-        // Every column except the hidden Sorting String
+        // Every column before the hidden Sorting String and Player ID
         for (let i = 0; i < COL.SORT_KEY; i++) {
             const cell = document.createElement('td');
             let value = player[i] || '-';

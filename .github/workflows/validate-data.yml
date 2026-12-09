@@ -1,0 +1,35 @@
+name: Validate Player Data
+
+# Checks data/mens.csv and data/women.csv against the database rules
+# (see data/README.md). Fails if a row has the wrong number of fields,
+# a line break inside a cell, an empty cell or wrong blank marker, an
+# unknown or wrong-type country code, or a Sorting String that doesn't
+# match its row. Problems are shown on the matching line of the file.
+
+on:
+  push:
+    paths:
+      - 'data/*.csv'
+      - 'scripts/countries.js'
+      - '.github/scripts/validate_data.py'
+      - '.github/workflows/validate-data.yml'
+  pull_request:
+    paths:
+      - 'data/*.csv'
+      - 'scripts/countries.js'
+      - '.github/scripts/validate_data.py'
+      - '.github/workflows/validate-data.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check player CSV files
+        run: python3 .github/scripts/validate_data.py data/mens.csv data/women.csv

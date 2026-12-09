@@ -72,8 +72,8 @@ The tweet should always start with:
 1 Sentence explaining what type of update is being made, i.e. "X new players added, Y player updates!"
 
 ### Target Schema for Database
-The CSV header (first row) is exactly 20 columns:
-Given Names(s),Last Name,Positions,YYYY,MM/DD,Age,Birthplace,Citizenship,Club Name,Country,Tier,Notes,Market Value ,NT,Tier,Caps,Gls.,Socials,Last Update,Sorting String
+The CSV header (first row) is exactly 21 columns:
+Given Names(s),Last Name,Positions,YYYY,MM/DD,Age,Birthplace,Citizenship,Club Name,Country,Tier,Notes,Market Value ,NT,Tier,Caps,Gls.,Socials,Last Update,Sorting String,Player ID
 
 Column notes:
 1. Given Names(s) — may contain spaces; quote if comma present.
@@ -98,13 +98,17 @@ Column notes:
 20. Sorting String — constructed as:
     Country,Last Name,Given Names,YYYY,Club Name
     (quote the whole field; unattached players use "~~~" in place of Country).
+21. Player ID — permanent ID: M + 4 digits for men (e.g. M0123), W + 4 digits for women (e.g. W0012).
+    Updating an existing player: copy their ID unchanged from the knowledge base, even if their name changes.
+    New player: the highest ID in that file plus one. If you don't have the current file, write M???? or W????
+    and say so; the maintainer fills it in (the data check rejects ???? until then). Never invent or reuse an ID.
 
 Rules:
 - Quote any field containing a comma, double-quote, or newline.
 - Escape embedded double-quotes by doubling them ("" inside a quoted field).
 - Unknown/absent values: follow the Null / Blank Value Convention below
   (?? for unknown birth year, birth date and age; ~~~ for unattached club country; - for everything else).
-- Output must be exactly 20 fields per row. Verify count before emitting.
+- Output must be exactly 21 fields per row. Verify count before emitting.
 - Emit the CSV inside a single fenced code block and nothing else.
   
 
@@ -232,7 +236,7 @@ Never leave a cell empty. Use these markers for blank, unknown, or not-applicabl
 | `-` | every other column: `Positions`, `Birthplace`, `Citizenship`, `Club Tier`, `Notes`, `Market Value`, `NT`, `NT Tier`, `Caps`, `Gls.`, `Socials` | Unknown, empty, or not applicable |
 
 - Never use an empty field, `—` (em dash), `N/A`, `Unknown`, or whitespace-only cells.
-- `Sorting String` is always fully populated.
+- `Sorting String` and `Player ID` are always fully populated.
 - `Last Update` is always a date (YYYY-MM-DD) or the literal `Status Unknown`.
 
 Rationale: one marker per kind of blank keeps the data consistent for the website's filters and prevents the trailing-comma corruption seen in older versions of `mens.csv`, where empty cells were emitted as bare `,,` and pushed rows to 21–23 fields.
