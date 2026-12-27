@@ -37,41 +37,44 @@
         </header>
 
         <div class="squad-layout">
-            <!-- Squad settings -->
-            <div class="filter-sidebar squad-settings">
-                <h3><i class="fas fa-sliders" aria-hidden="true"></i> Squad</h3>
+            <!-- Left column: settings, then any warnings -->
+            <div class="squad-side">
+                <!-- Squad settings -->
+                <div class="filter-sidebar squad-settings">
+                    <h3><i class="fas fa-sliders" aria-hidden="true"></i> Squad</h3>
 
-                <div class="filter-group">
-                    <label for="formationSelect">Formation</label>
-                    <select id="formationSelect"></select>
+                    <div class="filter-group">
+                        <label for="formationSelect">Formation</label>
+                        <select id="formationSelect"></select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="squadTitle">Squad name</label>
+                        <input type="text" id="squadTitle" maxlength="40" placeholder="Bangladesh Dream XI" autocomplete="off">
+                    </div>
+
+                    <label class="squad-check">
+                        <input type="checkbox" id="showClubs" checked> Show clubs on the graphic
+                    </label>
+
+                    <label class="squad-check">
+                        <input type="checkbox" id="showSubs"> Enable substitutes
+                    </label>
+
+                    <button type="button" id="clearSquad" class="reset-btn">
+                        <i class="fas fa-trash" aria-hidden="true"></i> Clear players
+                    </button>
                 </div>
 
-                <div class="filter-group">
-                    <label for="squadTitle">Squad name</label>
-                    <input type="text" id="squadTitle" maxlength="40" placeholder="Bangladesh Dream XI" autocomplete="off">
-                </div>
-
-                <label class="squad-check">
-                    <input type="checkbox" id="showClubs" checked> Show clubs on the graphic
-                </label>
-
-                <label class="squad-check">
-                    <input type="checkbox" id="showSubs"> Enable substitutes
-                </label>
-
-                <button type="button" id="clearSquad" class="reset-btn">
-                    <i class="fas fa-trash" aria-hidden="true"></i> Clear players
-                </button>
-            </div>
-
-            <!-- Pitch: the canvas is exactly what gets saved; the buttons on top make it clickable -->
-            <div class="squad-pitch-column">
                 <!-- Shown when saving with fewer than 11 players on the pitch -->
                 <div id="countWarning" class="position-warning" role="alert" hidden></div>
 
                 <!-- Players placed outside their listed positions (page only, never in the saved image) -->
                 <div id="positionWarning" class="position-warning" aria-live="polite" hidden></div>
+            </div>
 
+            <!-- Pitch: the canvas is exactly what gets saved; the buttons on top make it clickable -->
+            <div class="squad-pitch-column">
                 <div id="pitch" class="squad-pitch">
                     <canvas id="pitchCanvas" width="1080" height="1350" aria-hidden="true"></canvas>
                     <div id="slotButtons"></div>

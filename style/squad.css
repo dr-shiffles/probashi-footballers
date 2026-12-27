@@ -20,6 +20,18 @@
     margin: 20px auto 0;
 }
 
+/* Left column: stays in view while scrolling, and scrolls itself if the warnings are long */
+.squad-side {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+}
+
+.squad-settings {
+    position: static;
+}
+
 .squad-check {
     display: flex;
     align-items: center;
@@ -53,10 +65,10 @@
     height: 100%;
 }
 
-/* Warning boxes above the pitch: out of position, and fewer than 11 players */
+/* Warning boxes below the Squad settings: out of position, and fewer than 11 players */
 .position-warning {
     scroll-margin-top: 76px;    /* clear of the sticky menu */
-    margin-bottom: 12px;
+    margin-top: 12px;
     padding: 10px 14px;
     background-color: #fff8e1;
     border: 1px solid #e6c35c;
@@ -355,9 +367,13 @@
         grid-template-columns: minmax(0, 620px) 310px;
     }
 
-    .squad-settings {
+    .squad-side {
         grid-column: 1 / -1;
         position: static;
+        max-height: none;
+    }
+
+    .squad-settings {
         width: 100%;
         display: flex;
         flex-wrap: wrap;
@@ -387,6 +403,14 @@
 @media (max-width: 768px) {
     .squad-layout {
         display: block;
+    }
+
+    .squad-side {
+        margin-bottom: 12px;
+    }
+
+    .squad-settings {
+        margin-bottom: 0;
     }
 
     .squad-picker {
