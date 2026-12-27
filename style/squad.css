@@ -29,6 +29,10 @@
     cursor: pointer;
 }
 
+.squad-check + .squad-check {
+    margin-top: -8px;
+}
+
 /* Pitch */
 .squad-pitch-column {
     width: 100%;
@@ -38,7 +42,7 @@
 
 .squad-pitch {
     position: relative;
-    aspect-ratio: 1080 / 1350;
+    aspect-ratio: 1080 / 1350;     /* squad.js makes this taller when substitutes are on */
     border-radius: 6px;
     overflow: hidden;
 }
@@ -97,6 +101,25 @@
     touch-action: none;     /* lets players be dragged on touch screens */
 }
 
+/* Substitutes are rows instead of circles; squad.js sets their size */
+.slot-btn.sub {
+    aspect-ratio: auto;
+    border-radius: 4px;
+}
+
+.slot-btn.sub::before {
+    inset: 0;
+    border-radius: 4px;
+}
+
+.slot-btn.sub.filled {
+    touch-action: pan-y;    /* the rows are wide, so let phones scroll past them */
+}
+
+.slot-btn.sub:hover::before {
+    border-color: rgba(39, 78, 19, 0.5);
+}
+
 .slot-btn:hover::before {
     border-color: rgba(255, 255, 255, 0.65);
 }
@@ -109,6 +132,11 @@
 .slot-btn.selected::before,
 .slot-btn.drop-target::before {
     border-color: #ffd54a;
+}
+
+.slot-btn.sub.selected::before,
+.slot-btn.sub.drop-target::before {
+    border-color: #d99a00;
 }
 
 .drag-label {
@@ -339,7 +367,7 @@
     }
 
     .squad-settings .squad-check {
-        margin-bottom: 8px;
+        margin: 0 0 8px;
     }
 
     .squad-settings .reset-btn {

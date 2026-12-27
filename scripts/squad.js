@@ -74,6 +74,9 @@ const suitsPosition = (player, pos) => player.positions.some(code => SUITS[pos].
 const WIDE_LINES = { 2: [0.13, 0.87], 3: [0.15, 0.5, 0.85], 4: [0.12, 0.37, 0.63, 0.88], 5: [0.1, 0.3, 0.5, 0.7, 0.9] };
 const NARROW_LINES = { 1: [0.5], 2: [0.34, 0.66], 3: [0.23, 0.5, 0.77] };
 
+const STARTERS = 11;
+const MAX_SUBS = 12;
+
 // Turn a formation into 11 slots: { pos, x, y } with x and y from 0 to 1 (y = 0 is the attacking end)
 function buildSlots(formation) {
     const text = Object.assign({}, ...Object.values(FORMATIONS))[formation];
@@ -109,13 +112,35 @@ const squad = {
     formation: DEFAULT_FORMATION,
     title: '',
     showClubs: true,
+    showSubs: false,
     pool: 'men',                        // 'men' or 'women': a squad can only hold one of them
-    players: Array(11).fill(null)       // { id, name, club } or { name } for a custom player
+    // Places 0-10 are the starting 11, 11-22 the substitutes (kept even while substitutes are switched off).
+    // Each is null, a database player, or { name } for a custom player.
+    players: Array(STARTERS + MAX_SUBS).fill(null)
 };
 // Database players must come from the squad's own list. Custom players have no list.
 const belongsInSquad = player => !player.id || player.pool === squad.pool;
 
-let slots = buildSlots(squad.formation);
+// The places on show: the starting 11, plus 12 substitute places when they are switched on
+function currentSlots() {
+    const subs = Array.from({ length: squad.showSubs ? MAX_SUBS : 0 }, (_, i) => ({ pos: 'Sub', sub: i }));
+    return [...buildSlots(squad.formation), ...subs];
+}
+let slots = currentSlots();
+
+const starters = () => squad.players.slice(0, STARTERS);
+const playersOnShow = () => squad.players.slice(0, slots.length);
+
+// Nobody can be both a starter and a substitute, or a substitute twice
+function removeRepeatedSubs() {
+    const seen = new Set();
+    squad.players.forEach((player, i) => {
+        if (!player || !player.id) return;
+        if (i >= STARTERS && seen.has(player.id)) squad.players[i] = null;
+        seen.add(player.id);
+    });
+}
+
 let selected = null;                    // index of the selected slot
 let swapping = false;                   // true after "Swap", until another slot is picked
 
@@ -125,6 +150,7 @@ function saveSquad() {
             formation: squad.formation,
             title: squad.title,
             clubs: squad.showClubs,
+            subs: squad.showSubs,
             pool: squad.pool,
             // Database players are stored by ID only, so names and clubs stay up to date
             players: squad.players.map(p => p && (p.id ? { id: p.id } : { name: p.name }))
@@ -139,10 +165,11 @@ function restoreSquad() {
 
     if (Object.values(FORMATIONS).some(group => Object.hasOwn(group, saved.formation))) {
         squad.formation = saved.formation;
-        slots = buildSlots(squad.formation);
     }
     squad.title = String(saved.title || '').slice(0, 40);
     squad.showClubs = saved.clubs !== false;
+    squad.showSubs = saved.subs === true;
+    slots = currentSlots();
     if (Object.hasOwn(pools, saved.pool)) squad.pool = saved.pool;
     if (Array.isArray(saved.players)) {
         squad.players = squad.players.map((_, i) => {
@@ -154,6 +181,7 @@ function restoreSquad() {
             }
             return p.name ? { name: String(p.name).slice(0, 40) } : null;
         });
+        removeRepeatedSubs();
     }
 }
 
@@ -182,13 +210,14 @@ async function loadPool(pool, path) {
 }
 
 /* ==========================================================================
- *  Drawing (all sizes are in canvas pixels: 1080 x 1350)
+ *  Drawing (all sizes are in canvas pixels: 1080 x 1350, or taller with substitutes)
  *  ========================================================================== */
 
 const canvas = el('pitchCanvas');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');  // drawSquad() points these at the canvas being drawn
 const W = canvas.width;
-const H = canvas.height;
+const BASE_HEIGHT = canvas.height;
+let H = BASE_HEIGHT;
 const FIELD = { x: 40, y: 78, w: W - 80, h: 1200 };   // the pitch's touchlines
 const TOKEN_RADIUS = 40;
 const HEADER_SIZE = 33;             // looks like 14pt when the graphic is shown at its full 620px width
@@ -199,8 +228,18 @@ const COLORS = {
 };
 const FONT = '"Club Flags", "PT Sans", "Noto Sans Bengali", sans-serif';
 
-const slotX = slot => FIELD.x + slot.x * FIELD.w;
-const slotY = slot => FIELD.y + slot.y * FIELD.h;
+// Substitutes: a heading, then two columns of up to 6 rows across the full width
+const SUBS = { top: FIELD.y + FIELD.h + 62, rowHeight: 58, rowStep: 66, gap: 20 };
+SUBS.width = (FIELD.w - SUBS.gap) / 2;
+const subsHeight = count => count ? 58 + Math.ceil(count / 2) * SUBS.rowStep : 0;
+
+// Centre of a place on the canvas
+const slotX = slot => slot.sub === undefined
+    ? FIELD.x + slot.x * FIELD.w
+    : FIELD.x + (slot.sub % 2) * (SUBS.width + SUBS.gap) + SUBS.width / 2;
+const slotY = slot => slot.sub === undefined
+    ? FIELD.y + slot.y * FIELD.h
+    : SUBS.top + Math.floor(slot.sub / 2) * SUBS.rowStep + SUBS.rowHeight / 2;
 
 function setFont(size, bold = true) {
     ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`;
@@ -305,7 +344,7 @@ function drawFooter() {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = COLORS.text;
     setFont(25, false);
-    ctx.fillText(`Probashi-Footballers.com | Generated on ${todayISO()}`, W / 2, (FIELD.y + FIELD.h + H) / 2 + 1);
+    ctx.fillText(`Probashi-Footballers.com | Generated on ${todayISO()}`, W / 2, H - (BASE_HEIGHT - FIELD.y - FIELD.h) / 2 + 1);
 }
 
 function drawPlayer(slot, player) {
@@ -370,10 +409,65 @@ function drawPlayer(slot, player) {
     });
 }
 
-function drawSquad() {
+// One substitute row; empty ones only appear on the page
+function drawSub(slot, player) {
+    const left = slotX(slot) - SUBS.width / 2;
+    const middle = slotY(slot);
+    ctx.beginPath();
+    ctx.roundRect(left + 1.5, middle - SUBS.rowHeight / 2 + 1.5, SUBS.width - 3, SUBS.rowHeight - 3, 6);
+    ctx.lineWidth = 3;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    if (!player) {
+        ctx.strokeStyle = 'rgba(39, 78, 19, 0.45)';
+        ctx.setLineDash([11, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = COLORS.text;
+        setFont(22, false);
+        ctx.fillText('+ Substitute', left + 18, middle + 1);
+        return;
+    }
+
+    ctx.fillStyle = 'white';
+    ctx.strokeStyle = '#a9c9a0';
+    ctx.fill();
+    ctx.stroke();
+    const room = SUBS.width - 36;
+    const club = squad.showClubs && player.clubName ? clubLabel(player) : '';
+    ctx.fillStyle = COLORS.text;
+    setFont(25);
+    ctx.fillText(ellipsize(player.name, room), left + 18, club ? middle - 11 : middle + 1);
+    if (club) {
+        ctx.fillStyle = '#44543c';
+        setFont(19, false);
+        ctx.fillText(ellipsize(club, room), left + 18, middle + 15);
+    }
+}
+
+// Draws the whole graphic. The page shows all 12 substitute places so they can be filled;
+// the saved image (forExport) leaves out the empty ones and is only as tall as it needs to be.
+function drawSquad(target = canvas, forExport = false) {
+    let subs = slots.slice(STARTERS).map((slot, i) => ({ slot, player: squad.players[STARTERS + i] }));
+    if (forExport) subs = subs.filter(s => s.player).map((s, i) => ({ slot: { sub: i }, player: s.player }));
+
+    const height = BASE_HEIGHT + subsHeight(subs.length);
+    if (target.height !== height) target.height = height;
+    ctx = target.getContext('2d');
+    H = height;
+
     drawPitch();
     drawHeader();
-    slots.forEach((slot, i) => drawPlayer(slot, squad.players[i]));
+    slots.slice(0, STARTERS).forEach((slot, i) => drawPlayer(slot, squad.players[i]));
+    if (subs.length) {
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = COLORS.text;
+        setFont(28);
+        ctx.fillText('Substitutes', FIELD.x, SUBS.top - 28);
+        subs.forEach(s => drawSub(s.slot, s.player));
+    }
     drawFooter();
 }
 
@@ -400,7 +494,7 @@ async function loadFonts() {
 
 function render() {
     drawSquad();
-    loadFonts().then(drawSquad);
+    loadFonts().then(() => drawSquad());
     updateSlotButtons();
     updateActions();
     updatePositionWarning();
@@ -410,7 +504,7 @@ function render() {
 // A squad needs all 11 places filled before it can be saved. Returns true if it's complete.
 // The box appears when someone tries to save too early, then counts down as they fill it.
 function updateCountWarning() {
-    const empty = slots.map((s, i) => i).filter(i => !squad.players[i]);
+    const empty = starters().map((p, i) => i).filter(i => !squad.players[i]);
     const box = el('countWarning');
     box.hidden = empty.length === 0;
     box.textContent = empty.length
@@ -423,7 +517,7 @@ function updateCountWarning() {
 // with no position in the database can't be checked, so they are skipped.
 function updatePositionWarning() {
     const messages = [];
-    slots.forEach((slot, i) => {
+    slots.slice(0, STARTERS).forEach((slot, i) => {      // substitutes can play anywhere
         const player = squad.players[i];
         if (!player || !player.positions || !player.positions.length || suitsPosition(player, slot.pos)) return;
         messages.push(`${player.name} is at ${slot.pos}, but is listed as ${player.positions.join(', ')}`);
@@ -453,12 +547,19 @@ function slotLabel(i) {
 }
 
 function buildSlotButtons() {
+    const height = BASE_HEIGHT + subsHeight(slots.length - STARTERS);
+    el('pitch').style.aspectRatio = `${W} / ${height}`;
     el('slotButtons').replaceChildren(...slots.map((slot, i) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'slot-btn';
         button.style.left = `${slotX(slot) / W * 100}%`;
-        button.style.top = `${slotY(slot) / H * 100}%`;
+        button.style.top = `${slotY(slot) / height * 100}%`;
+        if (slot.sub !== undefined) {
+            button.classList.add('sub');
+            button.style.width = `${SUBS.width / W * 100}%`;
+            button.style.height = `${SUBS.rowHeight / height * 100}%`;
+        }
         button.addEventListener('click', () => onSlotClick(i));
         button.addEventListener('pointerdown', event => startDrag(event, i));
         return button;
@@ -477,19 +578,21 @@ function updateSlotButtons() {
 
 function updateActions() {
     const player = selected === null ? null : squad.players[selected];
-    const count = squad.players.filter(Boolean).length;
+    const count = starters().filter(Boolean).length;
+    const subCount = playersOnShow().slice(STARTERS).filter(Boolean).length;
+    const subText = squad.showSubs ? ` ${subCount} of ${MAX_SUBS} substitutes picked.` : '';
     let status;
     if (swapping) status = `Pick the position to swap with ${player.name}.`;
     else if (player) status = `${slotLabel(selected)}: ${player.name}`;
     else if (selected !== null) status = `Choose a player for ${slotLabel(selected)}.`;
-    else if (count === 11) status = 'Your squad is complete.';
-    else status = `${count} of 11 picked. Select a position to add a player.`;
+    else if (count === 11) status = `Your starting 11 is complete.${subText}`;
+    else status = `${count} of 11 picked.${subText} Select a position to add a player.`;
     if (el('squadStatus').textContent !== status) el('squadStatus').textContent = status;
 
     el('removePlayer').hidden = !player || swapping;
     el('swapPlayer').hidden = !player;
     el('swapPlayer').lastChild.textContent = swapping ? ' Cancel swap' : ' Swap';
-    el('clearSquad').disabled = count === 0;
+    el('clearSquad').disabled = count + subCount === 0;
 }
 
 function playerOption(player, inSquad) {
@@ -517,7 +620,7 @@ const searchable = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 function renderPlayerList() {
     const words = searchable(el('playerSearch').value).split(/\s+/).filter(Boolean);
-    const used = new Set(squad.players.filter(p => p && p.id).map(p => p.id));
+    const used = new Set(playersOnShow().filter(p => p && p.id).map(p => p.id));
     const matches = pools[squad.pool].filter(p => {
         const text = searchable(`${p.name} ${p.club}`);
         return words.every(word => text.includes(word));
@@ -532,8 +635,8 @@ function renderPlayerList() {
         items.push(h3, ...players.map(p => playerOption(p, used.has(p.id))));
     };
 
-    if (selected === null) {
-        el('pickerTitle').textContent = 'Players';
+    if (selected === null || selected >= STARTERS) {
+        el('pickerTitle').textContent = selected === null ? 'Players' : `Players for ${slotLabel(selected)}`;
         addGroup('Capped by Bangladesh', matches.filter(p => p.capped));
         addGroup('Other players', matches.filter(p => !p.capped));
     } else {
@@ -621,10 +724,11 @@ function addPlayer(player) {
     let target = selected;
     if (target === null) {
         const empty = slots.map((s, i) => i).filter(i => !squad.players[i]);
-        // Exact position first, then a suitable one, then any empty place
+        const open = empty.filter(i => i < STARTERS);
+        // Exact position first, then a suitable one, then any empty place (substitutes last)
         const codes = player.positions || [];
-        target = empty.find(i => codes.includes(slots[i].pos))
-            ?? empty.find(i => codes.some(code => SUITS[slots[i].pos].includes(code)))
+        target = open.find(i => codes.includes(slots[i].pos))
+            ?? open.find(i => codes.some(code => SUITS[slots[i].pos].includes(code)))
             ?? empty.find(i => slots[i].pos !== 'GK')
             ?? empty[0];
     }
@@ -666,7 +770,8 @@ function changePool(pool) {
 // tries every way to seat the 11 and keeps the one with the least movement.
 function changeFormation(formation) {
     const oldSlots = slots;
-    const newSlots = buildSlots(formation);
+    squad.formation = formation;
+    const newSlots = currentSlots();
     const cost = (i, j) => {
         const a = oldSlots[i], b = newSlots[j];
         if (!squad.players[i]) return 0;
@@ -677,7 +782,7 @@ function changeFormation(formation) {
         return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.pos === b.pos ? 0 : 0.03) + (outOfPosition ? 0.15 : 0);
     };
 
-    const n = 11;
+    const n = STARTERS;
     const best = new Array(1 << n).fill(Infinity);   // best[set of new slots used] after seating the first players
     const choice = new Array(1 << n).fill(-1);
     best[0] = 0;
@@ -699,8 +804,7 @@ function changeFormation(formation) {
         used &= ~(1 << j);
     }
 
-    squad.formation = formation;
-    squad.players = players;
+    squad.players = [...players, ...squad.players.slice(STARTERS)];
     slots = newSlots;
     selected = null;
     swapping = false;
@@ -740,7 +844,10 @@ function startDrag(event, from) {
         buttons.forEach((button, i) => {
             const box = button.getBoundingClientRect();
             const distance = Math.hypot(e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2);
-            if (i !== from && distance < box.width && distance < nearest) { nearest = distance; target = i; }
+            const isOver = button.classList.contains('sub')
+                ? e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+                : distance < box.width;
+            if (i !== from && isOver && distance < nearest) { nearest = distance; target = i; }
         });
         buttons.forEach((button, i) => button.classList.toggle('drop-target', i === target));
     };
@@ -790,8 +897,10 @@ async function saveImage() {
     button.disabled = true;
     try {
         await loadFonts();
-        drawSquad();
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, IMAGE_TYPES[format], 0.92));
+        const image = document.createElement('canvas');
+        image.width = W;
+        drawSquad(image, true);
+        const blob = await new Promise(resolve => image.toBlob(resolve, IMAGE_TYPES[format], 0.92));
         if (!blob || blob.type !== IMAGE_TYPES[format]) throw new Error(`Could not create a ${format} image`);
 
         const link = document.createElement('a');
@@ -806,6 +915,7 @@ async function saveImage() {
         console.error('Error saving image:', error);
         el('squadStatus').textContent = 'The image could not be saved. Try another image type.';
     } finally {
+        drawSquad();
         button.disabled = false;
     }
 }
@@ -825,6 +935,15 @@ function setupControls() {
     el('formationSelect').addEventListener('change', e => changeFormation(e.target.value));
     el('squadTitle').addEventListener('input', e => { squad.title = e.target.value; render(); saveSquad(); });
     el('showClubs').addEventListener('change', e => { squad.showClubs = e.target.checked; render(); saveSquad(); });
+    el('showSubs').addEventListener('change', e => {
+        squad.showSubs = e.target.checked;
+        if (squad.showSubs) removeRepeatedSubs();
+        slots = currentSlots();
+        selected = null;
+        swapping = false;
+        buildSlotButtons();
+        update();
+    });
     el('clearSquad').addEventListener('click', () => {
         if (!confirm('Remove all players from your squad?')) return;
         clearPlayers();
@@ -875,6 +994,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     el('squadTitle').value = squad.title;
     el('poolSelect').value = squad.pool;
     el('showClubs').checked = squad.showClubs;
+    el('showSubs').checked = squad.showSubs;
     buildSlotButtons();
     render();
     renderPlayerList();
