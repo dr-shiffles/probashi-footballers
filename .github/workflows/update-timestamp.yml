@@ -1,15 +1,31 @@
-name: Update Last Update Timestamp
+name: Update Ages and Timestamp
+
+# Runs when the player database is pushed:
+#   - main and staging: brings the Age column up to date (.github/scripts/update_ages.py)
+#   - main only: writes data/lastUpdate.json, the "Last Updated" dates on the website
+#
+# Both happen in one job and one commit. As two separate workflows they would try to
+# push at the same time, and one of them would fail.
 
 on:
   push:
     paths:
       - 'data/mens.csv'
       - 'data/women.csv'
+      - '.github/scripts/update_ages.py'
+      - '.github/workflows/update-timestamp.yml'
     branches:
       - main
+      - staging
+  workflow_dispatch:
+
+# One run at a time per branch
+concurrency:
+  group: update-data-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  update-timestamp:
+  update-data:
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -18,115 +34,68 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
           # Important: fetch all history to get proper timestamps
 
-      - name: Get commit timestamps
-        id: get_timestamps
-        run: |
-          # Get timestamp for mens.csv
-          MEN_TIMESTAMP=$(git log -1 --format=%ct -- data/mens.csv 2>/dev/null || echo "")
-          # Get timestamp for women.csv
-          WOMEN_TIMESTAMP=$(git log -1 --format=%ct -- data/women.csv 2>/dev/null || echo "")
-
-          # Convert to ISO format
-          if [ -n "$MEN_TIMESTAMP" ]; then
-            MEN_ISO=$(date -d "@$MEN_TIMESTAMP" -Iseconds)
-          else
-            MEN_ISO=""
-          fi
-
-          if [ -n "$WOMEN_TIMESTAMP" ]; then
-            WOMEN_ISO=$(date -d "@$WOMEN_TIMESTAMP" -Iseconds)
-          else
-            WOMEN_ISO=""
-          fi
-
-          # Get the latest of the two
-          if [ -n "$MEN_TIMESTAMP" ] && [ -n "$WOMEN_TIMESTAMP" ]; then
-            if [ "$MEN_TIMESTAMP" -gt "$WOMEN_TIMESTAMP" ]; then
-              LATEST_ISO="$MEN_ISO"
-            else
-              LATEST_ISO="$WOMEN_ISO"
-            fi
-          elif [ -n "$MEN_TIMESTAMP" ]; then
-            LATEST_ISO="$MEN_ISO"
-          elif [ -n "$WOMEN_TIMESTAMP" ]; then
-            LATEST_ISO="$WOMEN_ISO"
-          else
-            LATEST_ISO=$(date -Iseconds)
-          fi
-
-          echo "MEN_ISO=$MEN_ISO" >> $GITHUB_OUTPUT
-          echo "WOMEN_ISO=$WOMEN_ISO" >> $GITHUB_OUTPUT
-          echo "LATEST_ISO=$LATEST_ISO" >> $GITHUB_OUTPUT
-
-      - name: Count players
-        id: count_players
-        run: |
-          MEN_COUNT=0
-          WOMEN_COUNT=0
-
-          if [ -f "data/mens.csv" ]; then
-            MEN_COUNT=$(tail -n +2 data/mens.csv | grep -c '^' || echo 0)
-          fi
-
-          if [ -f "data/women.csv" ]; then
-            WOMEN_COUNT=$(tail -n +2 data/women.csv | grep -c '^' || echo 0)
-          fi
-
-          echo "MEN_COUNT=$MEN_COUNT" >> $GITHUB_OUTPUT
-          echo "WOMEN_COUNT=$WOMEN_COUNT" >> $GITHUB_OUTPUT
-
-      - name: Create lastUpdate.json
-        run: |
-          cat > data/lastUpdate.json << EOF
-          {
-            "lastUpdate": "${{ steps.get_timestamps.outputs.LATEST_ISO }}",
-            "menLastUpdate": "${{ steps.get_timestamps.outputs.MEN_ISO }}",
-            "womenLastUpdate": "${{ steps.get_timestamps.outputs.WOMEN_ISO }}",
-            "menCount": ${{ steps.count_players.outputs.MEN_COUNT }},
-            "womenCount": ${{ steps.count_players.outputs.WOMEN_COUNT }}
-          }
-          EOF
-
-      - name: Commit and push with retry
+      - name: Update ages and timestamp
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
-          # Add the file
-          git add data/lastUpdate.json
-          
-          # Check if there are changes to commit
-          if git diff --staged --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-          
-          # Commit the changes
-          git commit -m "chore: update lastUpdate.json timestamp"
-          
-          # Push with retry logic
-          MAX_RETRIES=5
-          RETRY_COUNT=0
-          
-          while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-            echo "Push attempt $((RETRY_COUNT + 1))/$MAX_RETRIES"
-            
-            if git push; then
-              echo "Push successful!"
+
+          # Time of the last change a person made to a file. This job's own age
+          # updates are skipped, so they don't count as a database update.
+          last_change() {
+            local seconds
+            seconds=$(git log -1 --format=%ct --perl-regexp --author='^(?!github-actions\[bot\])' -- "$1")
+            date -u -d "@${seconds:-$(date +%s)}" -Iseconds
+          }
+
+          count_players() {
+            tail -n +2 "$1" | grep -c '[^[:space:]]' || true
+          }
+
+          write_last_update() {
+            local men women latest
+            men=$(last_change data/mens.csv)
+            women=$(last_change data/women.csv)
+            latest=$(printf '%s\n' "$men" "$women" | sort | tail -n 1)
+            cat > data/lastUpdate.json << EOF
+          {
+            "lastUpdate": "$latest",
+            "menLastUpdate": "$men",
+            "womenLastUpdate": "$women",
+            "menCount": $(count_players data/mens.csv),
+            "womenCount": $(count_players data/women.csv)
+          }
+          EOF
+          }
+
+          for attempt in 1 2 3 4 5; do
+            echo "Attempt $attempt"
+            TZ=America/Detroit python3 .github/scripts/update_ages.py
+            if [ "$BRANCH" = "main" ]; then write_last_update; fi
+
+            git add data/mens.csv data/women.csv data/lastUpdate.json
+            if git diff --staged --quiet; then
+              echo "Everything is already up to date"
               exit 0
-            else
-              RETRY_COUNT=$((RETRY_COUNT + 1))
-              if [ $RETRY_COUNT -lt $MAX_RETRIES ]; then
-                echo "Push failed. Pulling latest changes..."
-                git pull --rebase
-                echo "Waiting before retry..."
-                sleep 5
-              fi
             fi
+            git commit -m "chore: update ages and lastUpdate.json"
+
+            if git push origin "HEAD:$BRANCH"; then
+              echo "Push successful"
+              exit 0
+            fi
+
+            # Someone else pushed in the meantime: start again from their version
+            echo "Push failed; retrying with the latest version"
+            sleep 5
+            git fetch origin "$BRANCH"
+            git reset --hard "origin/$BRANCH"
           done
-          
-          echo "Failed to push after $MAX_RETRIES attempts"
+
+          echo "Failed to push after 5 attempts"
           exit 1

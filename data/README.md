@@ -73,8 +73,10 @@ This groups similar players together and makes the file easy to read.
 
 When changes are pushed to this folder, a **GitHub Action** automatically:
 
-- Detects the update
-- Updates `lastUpdate.json` with the current timestamp
+- Brings the `Age` column up to date in both files (on `main` and `staging`)
+- Updates `lastUpdate.json` with the current timestamp (on `main` only)
+
+The Action may add its own commit after yours, so pull before you edit again. You can also run it by hand from the **Actions** tab (**Update Ages and Timestamp** → **Run workflow**), e.g. on January 1.
 
 This timestamp is displayed at the bottom of the website to show when the database was last modified.
 
