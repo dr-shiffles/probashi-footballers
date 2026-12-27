@@ -268,6 +268,14 @@
     min-width: 0;
 }
 
+.picker-position {
+    margin-bottom: 10px;
+}
+
+.picker-position[hidden] {
+    display: none;
+}
+
 .player-list {
     flex: 1;
     min-height: 0;

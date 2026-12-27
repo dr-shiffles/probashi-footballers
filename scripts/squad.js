@@ -67,6 +67,23 @@ const SUITS = {
     ST:  ['ST', 'CF', 'FW']
 };
 
+// Areas of the pitch, for the position menu in the players sidebar.
+// DF, MF and FW are general codes: the database doesn't say which exact position.
+const AREAS = {
+    Goalkeepers: ['GK'],
+    Defenders:   ['CB', 'LB', 'LWB', 'RB', 'RWB', 'DF'],
+    Midfielders: ['CDM', 'CM', 'CAM', 'LM', 'RM', 'MF'],
+    Forwards:    ['LW', 'RW', 'CF', 'ST', 'FW']
+};
+const POSITION_NAMES = {
+    GK: 'Goalkeepers', CB: 'Centre-backs', LB: 'Left-backs', LWB: 'Left wing-backs', RB: 'Right-backs', RWB: 'Right wing-backs',
+    DF: 'Defenders (general)', CDM: 'Defensive midfielders', CM: 'Central midfielders', CAM: 'Attacking midfielders',
+    LM: 'Left midfielders', RM: 'Right midfielders', MF: 'Midfielders (general)',
+    LW: 'Left wingers', RW: 'Right wingers', CF: 'Centre-forwards', ST: 'Strikers', FW: 'Forwards (general)'
+};
+const SAME_POSITION = { DM: 'CDM', AM: 'CAM' };     // two codes for the same position
+const mainCode = code => SAME_POSITION[code] || code;
+
 // True if one of the player's listed positions suits this place in the formation
 const suitsPosition = (player, pos) => player.positions.some(code => SUITS[pos].includes(code));
 
@@ -639,10 +656,24 @@ function renderPlayerList() {
         items.push(h3, ...players.map(p => playerOption(p, used.has(p.id))));
     };
 
-    if (selected === null || selected >= STARTERS) {
+    const forStarter = selected !== null && selected < STARTERS;
+    const choice = forStarter ? '' : el('positionSelect').value;
+    el('positionGroup').hidden = forStarter;
+
+    if (!forStarter) {
         el('pickerTitle').textContent = selected === null ? 'Players' : `Players for ${slotLabel(selected)}`;
-        addGroup('Capped by Bangladesh', matches.filter(p => p.capped));
-        addGroup('Other players', matches.filter(p => !p.capped));
+        if (choice === 'group') {
+            // Under the first position each player is listed with
+            Object.values(AREAS).flat().forEach(code => {
+                addGroup(`${code}: ${POSITION_NAMES[code]}`.replace('GK: ', ''), matches.filter(p => mainCode(p.positions[0]) === code));
+            });
+            addGroup('Position not listed', matches.filter(p => !p.positions.length));
+        } else {
+            const codes = AREAS[choice] || (choice ? [choice] : null);
+            const shown = codes ? matches.filter(p => p.positions.some(code => codes.includes(mainCode(code)))) : matches;
+            addGroup('Capped by Bangladesh', shown.filter(p => p.capped));
+            addGroup('Other players', shown.filter(p => !p.capped));
+        }
     } else {
         const pos = slots[selected].pos;
         const fits = p => suitsPosition(p, pos);
@@ -655,12 +686,16 @@ function renderPlayerList() {
         const message = document.createElement('p');
         message.className = 'picker-message';
         message.textContent = pools[squad.pool].length
-            ? 'No players match. You can add them as a custom player below.'
+            ? 'No players match. Try another search or position, or add a custom player below.'
             : 'The player list could not be loaded. Refresh the page to try again.';
         items.push(message);
     }
+    // Stay at the same spot when only the squad changed, so several substitutes can be picked in a row
+    const view = JSON.stringify([squad.pool, choice, forStarter && slots[selected].pos, words]);
+    const scroll = list.dataset.view === view ? list.scrollTop : 0;
+    list.dataset.view = view;
     list.replaceChildren(...items);
-    list.scrollTop = 0;
+    list.scrollTop = scroll;
 }
 
 function update() {
@@ -935,6 +970,22 @@ function setupControls() {
         optgroup.append(...Object.keys(group).map(name => new Option(name, name)));
         return optgroup;
     }));
+
+    el('positionSelect').replaceChildren(
+        new Option('All positions', ''),
+        new Option('Sort by position', 'group'),
+        ...Object.entries(AREAS).map(([area, codes]) => {
+            const optgroup = document.createElement('optgroup');
+            optgroup.label = area;
+            optgroup.append(new Option(`All ${area.toLowerCase()}`, area));
+            // General codes are covered by "All ..."; a one-position area needs no further options
+            codes.filter(code => codes.length > 1 && !['DF', 'MF', 'FW'].includes(code))
+                .forEach(code => optgroup.append(new Option(`${code}: ${POSITION_NAMES[code]}`, code)));
+            return optgroup;
+        })
+    );
+    el('positionSelect').value = '';
+    el('positionSelect').addEventListener('change', renderPlayerList);
 
     el('formationSelect').addEventListener('change', e => changeFormation(e.target.value));
     el('squadTitle').addEventListener('input', e => { squad.title = e.target.value; render(); saveSquad(); });

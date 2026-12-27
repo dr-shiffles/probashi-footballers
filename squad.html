@@ -120,6 +120,11 @@
                     <input type="search" id="playerSearch" placeholder="Search name or club..." aria-label="Search players by name or club" autocomplete="off">
                 </div>
 
+                <!-- Hidden while a place on the pitch is selected: the list is then sorted for that place -->
+                <div id="positionGroup" class="filter-group picker-position">
+                    <select id="positionSelect" aria-label="Sort or filter players by position"></select>
+                </div>
+
                 <div id="playerList" class="player-list">
                     <p class="picker-message">Loading players...</p>
                 </div>
