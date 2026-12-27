@@ -52,7 +52,7 @@
                 </div>
 
                 <label class="squad-check">
-                    <input type="checkbox" id="showClubs"> Show clubs on the graphic
+                    <input type="checkbox" id="showClubs" checked> Show clubs on the graphic
                 </label>
 
                 <button type="button" id="clearSquad" class="reset-btn">
@@ -62,6 +62,9 @@
 
             <!-- Pitch: the canvas is exactly what gets saved; the buttons on top make it clickable -->
             <div class="squad-pitch-column">
+                <!-- Shown when saving with fewer than 11 players on the pitch -->
+                <div id="countWarning" class="position-warning" role="alert" hidden></div>
+
                 <!-- Players placed outside their listed positions (page only, never in the saved image) -->
                 <div id="positionWarning" class="position-warning" aria-live="polite" hidden></div>
 
@@ -130,6 +133,7 @@
         <footer></footer>
     </div>
 
+    <script src="scripts/countries.js"></script>
     <script src="scripts/common.js"></script>
     <script src="scripts/squad.js"></script>
 </body>

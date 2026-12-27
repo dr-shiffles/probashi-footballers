@@ -108,7 +108,7 @@ const playersById = new Map();
 const squad = {
     formation: DEFAULT_FORMATION,
     title: '',
-    showClubs: false,
+    showClubs: true,
     pool: 'men',                        // 'men' or 'women': a squad can only hold one of them
     players: Array(11).fill(null)       // { id, name, club } or { name } for a custom player
 };
@@ -124,7 +124,7 @@ function saveSquad() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
             formation: squad.formation,
             title: squad.title,
-            showClubs: squad.showClubs,
+            clubs: squad.showClubs,
             pool: squad.pool,
             // Database players are stored by ID only, so names and clubs stay up to date
             players: squad.players.map(p => p && (p.id ? { id: p.id } : { name: p.name }))
@@ -142,7 +142,7 @@ function restoreSquad() {
         slots = buildSlots(squad.formation);
     }
     squad.title = String(saved.title || '').slice(0, 40);
-    squad.showClubs = saved.showClubs === true;
+    squad.showClubs = saved.clubs !== false;
     if (Object.hasOwn(pools, saved.pool)) squad.pool = saved.pool;
     if (Array.isArray(saved.players)) {
         squad.players = squad.players.map((_, i) => {
@@ -170,6 +170,7 @@ async function loadPool(pool, path) {
             pool,
             name: getPlayerName(row),
             club: club === '—' ? '' : club,
+            flag: flagEmoji(row[COL.COUNTRY]),
             clubName: isBlankCode(row[COL.CLUB]) ? '' : row[COL.CLUB].trim(),
             positions: (row[COL.POSITIONS] || '').split(',').map(p => p.trim()).filter(p => !isBlankCode(p)),
             birthYear: isBlankCode(row[COL.BIRTH_YEAR]) ? '' : row[COL.BIRTH_YEAR].trim()
@@ -188,7 +189,7 @@ const W = canvas.width;
 const H = canvas.height;
 const FIELD = { x: 40, y: 130, w: W - 80, h: 1160 };   // the pitch's touchlines
 const TOKEN_RADIUS = 40;
-const FONT = '"PT Sans", "Noto Sans Bengali", sans-serif';
+const FONT = '"Club Flags", "PT Sans", "Noto Sans Bengali", sans-serif';
 
 const logo = new Image();
 logo.onload = () => render();
@@ -200,6 +201,9 @@ const slotY = slot => FIELD.y + slot.y * FIELD.h;
 function setFont(size, bold = true) {
     ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`;
 }
+
+// "🇧🇹 Paro FC", or just the club when there is no country (e.g. Unattached)
+const clubLabel = player => [player.flag, player.clubName].filter(Boolean).join(' ');
 
 // Shorten text with "…" until it fits
 function ellipsize(text, maxWidth) {
@@ -339,8 +343,11 @@ function drawPlayer(slot, player) {
     const { size, lines } = fitName(player.name, maxWidth - 16);
     const rows = lines.map(text => ({ text, size, bold: true, height: size + 3 }));
     if (squad.showClubs && player.clubName) {
-        setFont(19, false);
-        rows.push({ text: ellipsize(player.clubName, maxWidth - 16), size: 19, bold: false, height: 23 });
+        const club = clubLabel(player);
+        let clubSize = 20;
+        setFont(clubSize, false);
+        while (clubSize > 16 && ctx.measureText(club).width > maxWidth - 16) setFont(--clubSize, false);
+        rows.push({ text: ellipsize(club, maxWidth - 16), size: clubSize, bold: false, height: 25 });
     }
 
     let width = 0;
@@ -384,7 +391,7 @@ function todayISO() {
 
 // PT Sans is split into alphabet files that load on demand, so ask for the ones this squad needs
 async function loadFonts() {
-    const text = (squad.title || DEFAULT_TITLE) + squad.players.map(p => p ? p.name + (p.clubName || '') : '').join('') + 'Aa1';
+    const text = (squad.title || DEFAULT_TITLE) + squad.players.map(p => p ? p.name + clubLabel(p) : '').join('') + 'Aa1';
     try {
         await Promise.all([
             document.fonts.load(`bold 27px ${FONT}`, text),
@@ -403,6 +410,19 @@ function render() {
     updateSlotButtons();
     updateActions();
     updatePositionWarning();
+    if (!el('countWarning').hidden) updateCountWarning();
+}
+
+// A squad needs all 11 places filled before it can be saved. Returns true if it's complete.
+// The box appears when someone tries to save too early, then counts down as they fill it.
+function updateCountWarning() {
+    const empty = slots.map((s, i) => i).filter(i => !squad.players[i]);
+    const box = el('countWarning');
+    box.hidden = empty.length === 0;
+    box.textContent = empty.length
+        ? `Your squad needs 11 players and has ${11 - empty.length}. Still empty: ${empty.map(slotLabel).join(', ')}.`
+        : '';
+    return empty.length === 0;
 }
 
 // Warn about players placed outside their listed positions. Custom players and players
@@ -625,6 +645,7 @@ function addPlayer(player) {
 }
 
 function clearPlayers() {
+    el('countWarning').hidden = true;
     squad.players.fill(null);
     selected = null;
     swapping = false;
@@ -763,6 +784,10 @@ function checkWebPSupport() {
 }
 
 async function saveImage() {
+    if (!updateCountWarning()) {
+        el('countWarning').scrollIntoView({ block: 'nearest' });
+        return;
+    }
     const button = el('saveImage');
     const format = el('imageFormat').value;
     button.disabled = true;

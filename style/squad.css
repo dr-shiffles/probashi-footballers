@@ -1,5 +1,13 @@
 /* Squad Builder page. Colours come from the variables in style.css. */
 
+/* Flag emojis for the graphic. Windows has no flag emojis of its own, so they come from
+   this font (Twemoji, CC-BY 4.0; see the licence file next to it). */
+@font-face {
+    font-family: 'Club Flags';
+    src: url('fonts/TwemojiCountryFlags.woff2') format('woff2');
+    unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+}
+
 .squad-layout {
     display: grid;
     grid-template-columns: 225px minmax(0, 1fr) 330px;
@@ -37,8 +45,9 @@
     height: 100%;
 }
 
-/* "Out of position" box above the pitch */
+/* Warning boxes above the pitch: out of position, and fewer than 11 players */
 .position-warning {
+    scroll-margin-top: 76px;    /* clear of the sticky menu */
     margin-bottom: 12px;
     padding: 10px 14px;
     background-color: #fff8e1;
