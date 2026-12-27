@@ -170,12 +170,14 @@ async function loadPool(pool, path) {
             pool,
             name: getPlayerName(row),
             club: club === '—' ? '' : club,
+            // Has played for Bangladesh at any level (senior, youth or futsal)
+            capped: getNTCategory(row) === 'bangladesh' && parseInt(row[COL.CAPS], 10) > 0,
             flag: flagEmoji(row[COL.COUNTRY]),
             clubName: isBlankCode(row[COL.CLUB]) ? '' : row[COL.CLUB].trim(),
             positions: (row[COL.POSITIONS] || '').split(',').map(p => p.trim()).filter(p => !isBlankCode(p)),
             birthYear: isBlankCode(row[COL.BIRTH_YEAR]) ? '' : row[COL.BIRTH_YEAR].trim()
         };
-    }).filter(p => p.id).sort((a, b) => a.name.localeCompare(b.name));
+    }).filter(p => p.id).sort((a, b) => b.capped - a.capped || a.name.localeCompare(b.name));   // capped players first, then A to Z
     pools[pool].forEach(p => playersById.set(p.id, p));
 }
 
@@ -495,7 +497,9 @@ function playerOption(player, inSquad) {
     button.type = 'button';
     button.className = 'player-option';
     button.disabled = inSquad;
-    button.append(player.name);
+    const name = document.createElement(player.capped ? 'strong' : 'span');
+    name.textContent = player.name;
+    button.append(name);
     const details = document.createElement('small');
     details.textContent = [
         inSquad ? 'In your squad' : '',
@@ -530,7 +534,8 @@ function renderPlayerList() {
 
     if (selected === null) {
         el('pickerTitle').textContent = 'Players';
-        addGroup('All players', matches);
+        addGroup('Capped by Bangladesh', matches.filter(p => p.capped));
+        addGroup('Other players', matches.filter(p => !p.capped));
     } else {
         const pos = slots[selected].pos;
         const fits = p => suitsPosition(p, pos);
