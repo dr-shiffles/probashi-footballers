@@ -721,14 +721,8 @@ function csvEscape(value) {
 // e.g. probashi-footballers-men-2026-12-03.csv (adds "-filtered" when a filter is on)
 function downloadFileName() {
     const gender = currentCSVFilename.includes('women') ? 'women' : 'men';
-    const now = new Date();
-    const date = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, '0'),
-        String(now.getDate()).padStart(2, '0')
-    ].join('-');
     const isFiltered = FILTERS.some(({ el, allValue }) => el.value !== allValue);
-    return `probashi-footballers-${gender}${isFiltered ? '-filtered' : ''}-${date}.csv`;
+    return `probashi-footballers-${gender}${isFiltered ? '-filtered' : ''}-${todayISO()}.csv`;
 }
 
 // Keep the Download button greyed out when no players match
@@ -749,15 +743,7 @@ function downloadFilteredCSV() {
 
     // Byte-order mark so Excel reads accented and Bengali names correctly
     const csv = '\uFEFF' + lines.join('\r\n') + '\r\n';
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = downloadFileName();
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), downloadFileName());
 }
 
 // "Copy link" button: copies the address of the current view

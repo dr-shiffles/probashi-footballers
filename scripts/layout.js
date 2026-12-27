@@ -41,7 +41,7 @@
     <nav class="navbar">
         <div class="nav-container">
             <div class="nav-brand">
-                <img src="img/logo_512x512.png" alt="Logo" class="nav-logo">
+                <img src="img/logo_48x48.png" alt="Logo" class="nav-logo">
                 Probashi Footballers
             </div>
             <ul class="nav-menu">${items}

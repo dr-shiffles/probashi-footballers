@@ -1,4 +1,5 @@
-// common.js - helpers shared by the player pages (script.js) and the stats page (stats.js).
+// common.js - helpers shared by the player pages (script.js), the stats page (stats.js)
+// and the squad builder (squad.js).
 
 // Column positions in mens.csv / women.csv
 const COL = {
@@ -120,4 +121,22 @@ function formatClub(player) {
 
     const countryTier = isBlankCode(tier) ? country : `${country}-${tier}`;
     return `${club} (${countryTier})`;
+}
+
+// Today's date where the visitor is, as YYYY-MM-DD
+function todayISO() {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}
+
+// Save a Blob (CSV, image...) to the visitor's device under the given file name
+function downloadBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);   // give the browser time to start the download
 }

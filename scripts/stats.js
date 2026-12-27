@@ -26,10 +26,6 @@ async function loadAllData() {
     loadingMessage.style.display = 'block';
 
     const loadOrWarn = (path, label) => loadCSV(path)
-        .then(rows => {
-            console.log(`Loaded ${rows.length} ${label} players`);
-            return rows;
-        })
         .catch(error => {
             console.warn(`Error loading ${label} data:`, error);
             return [];
@@ -147,9 +143,6 @@ function calculateStats(data) {
 function displayStats() {
     const menStats = calculateStats(menData);
     const womenStats = calculateStats(womenData);
-
-    console.log('Men stats:', menStats);
-    console.log('Women stats:', womenStats);
 
     // Set text only if the element exists in the HTML
     const safeSetText = (id, val) => {

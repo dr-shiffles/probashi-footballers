@@ -161,7 +161,12 @@ function removeRepeatedSubs() {
 let selected = null;                    // index of the selected slot
 let swapping = false;                   // true after "Swap", until another slot is picked
 
+// Saving stays off until the remembered squad has been read back in. Otherwise an edit made
+// while the players are loading, or after they failed to load, would erase it.
+let canSave = false;
+
 function saveSquad() {
+    if (!canSave) return;
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
             formation: squad.formation,
@@ -178,16 +183,24 @@ function saveSquad() {
 function restoreSquad() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (error) { /* ignore */ }
-    if (!saved || typeof saved !== 'object') return;
+    if (!saved || typeof saved !== 'object') {
+        canSave = true;     // nothing to lose
+        return;
+    }
 
-    if (Object.values(FORMATIONS).some(group => Object.hasOwn(group, saved.formation))) {
+    // If this squad's players didn't load, leave the saved copy alone for the next visit
+    const savedPool = Object.keys(pools).includes(saved.pool) ? saved.pool : squad.pool;
+    if (!pools[savedPool].length) return;
+    canSave = true;
+
+    if (Object.values(FORMATIONS).some(group => Object.keys(group).includes(saved.formation))) {
         squad.formation = saved.formation;
     }
     squad.title = String(saved.title || '').slice(0, 40);
     squad.showClubs = saved.clubs !== false;
     squad.showSubs = saved.subs === true;
     slots = currentSlots();
-    if (Object.hasOwn(pools, saved.pool)) squad.pool = saved.pool;
+    squad.pool = savedPool;
     if (Array.isArray(saved.players)) {
         squad.players = squad.players.map((_, i) => {
             const p = saved.players[i];
@@ -260,6 +273,17 @@ const slotY = slot => slot.sub === undefined
 
 function setFont(size, bold = true) {
     ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`;
+}
+
+// Outline of a rectangle with rounded corners (ctx.roundRect is missing in older browsers)
+function roundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
 }
 
 // "🇧🇹 Paro FC", or just the club when there is no country (e.g. Unattached)
@@ -413,8 +437,7 @@ function drawPlayer(slot, player) {
     const height = rows.reduce((sum, row) => sum + row.height, 0) + 6;
     let top = y + TOKEN_RADIUS + 5;
     ctx.fillStyle = 'rgba(10, 26, 5, 0.86)';
-    ctx.beginPath();
-    ctx.roundRect(x - width / 2 - 8, top, width + 16, height, 6);
+    roundedRect(x - width / 2 - 8, top, width + 16, height, 6);
     ctx.fill();
 
     top += 3;
@@ -430,8 +453,7 @@ function drawPlayer(slot, player) {
 function drawSub(slot, player) {
     const left = slotX(slot) - SUBS.width / 2;
     const middle = slotY(slot);
-    ctx.beginPath();
-    ctx.roundRect(left + 1.5, middle - SUBS.rowHeight / 2 + 1.5, SUBS.width - 3, SUBS.rowHeight - 3, 6);
+    roundedRect(left + 1.5, middle - SUBS.rowHeight / 2 + 1.5, SUBS.width - 3, SUBS.rowHeight - 3, 6);
     ctx.lineWidth = 3;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -490,12 +512,6 @@ function drawSquad(target = canvas, forExport = false) {
         subs.forEach(s => drawSub(s.slot, s.player));
     }
     drawFooter();
-}
-
-// Today's date where the visitor is, as YYYY-MM-DD
-function todayISO() {
-    const now = new Date();
-    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
 
 // PT Sans is split into alphabet files that load on demand, so ask for the ones this squad needs
@@ -942,14 +958,9 @@ async function saveImage() {
         const blob = await new Promise(resolve => image.toBlob(resolve, IMAGE_TYPES[format], 0.92));
         if (!blob || blob.type !== IMAGE_TYPES[format]) throw new Error(`Could not create a ${format} image`);
 
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `probashi-squad-${squad.formation.toLowerCase().replace(/\s+/g, '-')}-${todayISO()}.${format}`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        el('squadStatus').textContent = `Image saved as ${link.download}`;
+        const fileName = `probashi-squad-${squad.formation.toLowerCase().replace(/\s+/g, '-')}-${todayISO()}.${format}`;
+        downloadBlob(blob, fileName);
+        el('squadStatus').textContent = `Image saved as ${fileName}`;
     } catch (error) {
         console.error('Error saving image:', error);
         el('squadStatus').textContent = 'The image could not be saved. Try another image type.';
@@ -1036,6 +1047,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     buildSlotButtons();
     render();
 
+    // Not usable until the players are in, since restoring the squad would undo any changes
+    const layout = document.querySelector('.squad-layout');
+    layout.inert = true;
+
     const results = await Promise.allSettled([
         loadPool('men', 'data/mens.csv'),
         loadPool('women', 'data/women.csv')
@@ -1043,8 +1058,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const failed = results.filter(result => result.status === 'rejected');
     failed.forEach(result => console.error('Error loading players:', result.reason));
 
-    // Don't restore over a partly loaded database: missing players would be dropped for good
-    if (!failed.length) restoreSquad();
+    restoreSquad();
     el('formationSelect').value = squad.formation;
     el('squadTitle').value = squad.title;
     el('poolSelect').value = squad.pool;
@@ -1053,4 +1067,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     buildSlotButtons();
     render();
     renderPlayerList();
+    layout.inert = false;
 });
