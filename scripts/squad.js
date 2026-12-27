@@ -46,6 +46,7 @@ const FORMATIONS = {
     }
 };
 const DEFAULT_FORMATION = '4-3-3';
+const DEFAULT_TITLE = 'Bangladesh Dream XI';   // header of the graphic when no squad name is typed
 
 // Database position codes that suit each place in a formation
 const SUITS = {
@@ -105,8 +106,12 @@ const squad = {
     formation: DEFAULT_FORMATION,
     title: '',
     showClubs: false,
+    pool: 'men',                        // 'men' or 'women': a squad can only hold one of them
     players: Array(11).fill(null)       // { id, name, club } or { name } for a custom player
 };
+// Database players must come from the squad's own list. Custom players have no list.
+const belongsInSquad = player => !player.id || player.pool === squad.pool;
+
 let slots = buildSlots(squad.formation);
 let selected = null;                    // index of the selected slot
 let swapping = false;                   // true after "Swap", until another slot is picked
@@ -117,7 +122,7 @@ function saveSquad() {
             formation: squad.formation,
             title: squad.title,
             showClubs: squad.showClubs,
-            pool: el('poolSelect').value,
+            pool: squad.pool,
             // Database players are stored by ID only, so names and clubs stay up to date
             players: squad.players.map(p => p && (p.id ? { id: p.id } : { name: p.name }))
         }));
@@ -135,12 +140,15 @@ function restoreSquad() {
     }
     squad.title = String(saved.title || '').slice(0, 40);
     squad.showClubs = saved.showClubs === true;
-    if (pools[saved.pool]) el('poolSelect').value = saved.pool;
+    if (Object.hasOwn(pools, saved.pool)) squad.pool = saved.pool;
     if (Array.isArray(saved.players)) {
         squad.players = squad.players.map((_, i) => {
             const p = saved.players[i];
             if (!p) return null;
-            if (p.id) return playersById.get(p.id) || null;
+            if (p.id) {
+                const player = playersById.get(p.id);
+                return player && belongsInSquad(player) ? player : null;
+            }
             return p.name ? { name: String(p.name).slice(0, 40) } : null;
         });
     }
@@ -156,6 +164,7 @@ async function loadPool(pool, path) {
         const club = formatClub(row);
         return {
             id: (row[COL.PLAYER_ID] || '').trim(),
+            pool,
             name: getPlayerName(row),
             club: club === '—' ? '' : club,
             clubName: isBlankCode(row[COL.CLUB]) ? '' : row[COL.CLUB].trim(),
@@ -286,7 +295,7 @@ function drawHeader() {
     const room = W - FIELD.x - ctx.measureText(squad.formation).width - 30 - left;
 
     ctx.textAlign = 'left';
-    const title = squad.title.trim() || 'My Probashi XI';
+    const title = squad.title.trim() || DEFAULT_TITLE;
     let size = 50;
     setFont(size);
     while (size > 30 && ctx.measureText(title).width > room) setFont(size -= 2);
@@ -361,12 +370,18 @@ function drawSquad() {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
     setFont(25, false);
-    ctx.fillText('Probashi-Footballers.com', W / 2, H - 29);
+    ctx.fillText(`Probashi-Footballers.com | Generated on ${todayISO()}`, W / 2, H - 29);
+}
+
+// Today's date where the visitor is, as YYYY-MM-DD
+function todayISO() {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
 
 // PT Sans is split into alphabet files that load on demand, so ask for the ones this squad needs
 async function loadFonts() {
-    const text = squad.title + squad.players.map(p => p ? p.name + (p.clubName || '') : '').join('') + 'Aa1';
+    const text = (squad.title || DEFAULT_TITLE) + squad.players.map(p => p ? p.name + (p.clubName || '') : '').join('') + 'Aa1';
     try {
         await Promise.all([
             document.fonts.load(`bold 27px ${FONT}`, text),
@@ -456,7 +471,7 @@ const searchable = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 function renderPlayerList() {
     const words = searchable(el('playerSearch').value).split(/\s+/).filter(Boolean);
     const used = new Set(squad.players.filter(p => p && p.id).map(p => p.id));
-    const matches = pools[el('poolSelect').value].filter(p => {
+    const matches = pools[squad.pool].filter(p => {
         const text = searchable(`${p.name} ${p.club}`);
         return words.every(word => text.includes(word));
     });
@@ -484,7 +499,7 @@ function renderPlayerList() {
     if (!items.length) {
         const message = document.createElement('p');
         message.className = 'picker-message';
-        message.textContent = pools[el('poolSelect').value].length
+        message.textContent = pools[squad.pool].length
             ? 'No players match. You can add them as a custom player below.'
             : 'The player list could not be loaded. Refresh the page to try again.';
         items.push(message);
@@ -551,6 +566,10 @@ function swapSlots(a, b) {
 
 // Goes to the selected position, or else to the best empty one
 function addPlayer(player) {
+    if (!belongsInSquad(player)) {
+        el('squadStatus').textContent = 'Men and women can\'t be in the same squad.';
+        return false;
+    }
     let target = selected;
     if (target === null) {
         const empty = slots.map((s, i) => i).filter(i => !squad.players[i]);
@@ -572,6 +591,26 @@ function addPlayer(player) {
     el('playerSearch').value = '';
     update();
     return true;
+}
+
+function clearPlayers() {
+    squad.players.fill(null);
+    selected = null;
+    swapping = false;
+    update();
+}
+
+// Switching between men and women empties the squad, so the two can't be mixed
+function changePool(pool) {
+    if (squad.players.some(Boolean) && !confirm(`Switch to ${pool}? This removes all players from your squad.`)) {
+        el('poolSelect').value = squad.pool;
+        return;
+    }
+    squad.pool = pool;
+    el('playerSearch').value = '';
+    const slot = selected;      // stay on the position being filled
+    clearPlayers();
+    if (slot !== null) selectSlot(slot);
 }
 
 // Keep everyone in the closest matching place when the formation changes:
@@ -702,11 +741,9 @@ async function saveImage() {
         const blob = await new Promise(resolve => canvas.toBlob(resolve, IMAGE_TYPES[format], 0.92));
         if (!blob || blob.type !== IMAGE_TYPES[format]) throw new Error(`Could not create a ${format} image`);
 
-        const now = new Date();
-        const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `probashi-squad-${squad.formation.toLowerCase().replace(/\s+/g, '-')}-${date}.${format}`;
+        link.download = `probashi-squad-${squad.formation.toLowerCase().replace(/\s+/g, '-')}-${todayISO()}.${format}`;
         document.body.append(link);
         link.click();
         link.remove();
@@ -737,10 +774,7 @@ function setupControls() {
     el('showClubs').addEventListener('change', e => { squad.showClubs = e.target.checked; render(); saveSquad(); });
     el('clearSquad').addEventListener('click', () => {
         if (!confirm('Remove all players from your squad?')) return;
-        squad.players.fill(null);
-        selected = null;
-        swapping = false;
-        update();
+        clearPlayers();
     });
 
     el('swapPlayer').addEventListener('click', () => { swapping = !swapping; updateActions(); });
@@ -751,7 +785,7 @@ function setupControls() {
     });
     el('saveImage').addEventListener('click', saveImage);
 
-    el('poolSelect').addEventListener('change', () => { renderPlayerList(); saveSquad(); });
+    el('poolSelect').addEventListener('change', e => changePool(e.target.value));
     el('playerSearch').addEventListener('input', renderPlayerList);
     el('customForm').addEventListener('submit', e => {
         e.preventDefault();
@@ -786,6 +820,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!failed.length) restoreSquad();
     el('formationSelect').value = squad.formation;
     el('squadTitle').value = squad.title;
+    el('poolSelect').value = squad.pool;
     el('showClubs').checked = squad.showClubs;
     buildSlotButtons();
     render();
