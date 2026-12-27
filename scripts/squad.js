@@ -187,8 +187,14 @@ const canvas = el('pitchCanvas');
 const ctx = canvas.getContext('2d');
 const W = canvas.width;
 const H = canvas.height;
-const FIELD = { x: 40, y: 130, w: W - 80, h: 1160 };   // the pitch's touchlines
+const FIELD = { x: 40, y: 78, w: W - 80, h: 1200 };   // the pitch's touchlines
 const TOKEN_RADIUS = 40;
+const HEADER_SIZE = 33;             // looks like 14pt when the graphic is shown at its full 620px width
+const COLORS = {
+    background: '#e1f0ea',          // around the pitch
+    text: '#274e13',                // header and footer
+    grass: ['#4f9d45', '#59a84e']   // mown stripes
+};
 const FONT = '"Club Flags", "PT Sans", "Noto Sans Bengali", sans-serif';
 
 const logo = new Image();
@@ -246,19 +252,19 @@ function labelWidth(slot) {
 }
 
 function drawPitch() {
-    ctx.fillStyle = '#1a3a0d';
+    ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, W, H);
 
     // Mown stripes
     const { x, y, w, h } = FIELD;
     const stripes = 10;
     for (let i = 0; i < stripes; i++) {
-        ctx.fillStyle = i % 2 ? '#2f6b22' : '#357526';
+        ctx.fillStyle = COLORS.grass[i % 2];
         ctx.fillRect(x, y + i * h / stripes, w, h / stripes + 1);
     }
 
     // Markings
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, w, h);
     ctx.beginPath();
@@ -282,31 +288,41 @@ function drawPitch() {
     });
 }
 
+// Squad name on the left, formation on the right
 function drawHeader() {
-    const logoSize = 88;
-    let left = FIELD.x;
-    if (logo.complete && logo.naturalWidth) {
+    const middle = FIELD.y / 2 + 2;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.text;
+    setFont(HEADER_SIZE);
+    ctx.textAlign = 'right';
+    ctx.fillText(squad.formation, W - FIELD.x, middle);
+    const room = FIELD.w - ctx.measureText(squad.formation).width - 30;
+    ctx.textAlign = 'left';
+    ctx.fillText(ellipsize(squad.title.trim() || DEFAULT_TITLE, room), FIELD.x, middle);
+}
+
+// "[Logo] Probashi-Footballers.com | Generated on YYYY-MM-DD", centred
+function drawFooter() {
+    const text = `Probashi-Footballers.com | Generated on ${todayISO()}`;
+    const middle = (FIELD.y + FIELD.h + H) / 2;
+    const logoSize = 52;
+    const hasLogo = logo.complete && logo.naturalWidth > 0;
+    setFont(25, false);
+    const logoSpace = hasLogo ? logoSize + 14 : 0;
+    let left = (W - logoSpace - ctx.measureText(text).width) / 2;
+
+    if (hasLogo) {
         ctx.fillStyle = 'white';
         ctx.beginPath();
-        ctx.arc(left + logoSize / 2, 65, logoSize / 2 + 2, 0, Math.PI * 2);
+        ctx.arc(left + logoSize / 2, middle, logoSize / 2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.drawImage(logo, left, 65 - logoSize / 2, logoSize, logoSize);
-        left += logoSize + 22;
+        ctx.drawImage(logo, left, middle - logoSize / 2, logoSize, logoSize);
+        left += logoSpace;
     }
-
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'white';
-    ctx.textAlign = 'right';
-    setFont(40);
-    ctx.fillText(squad.formation, W - FIELD.x, 67);
-    const room = W - FIELD.x - ctx.measureText(squad.formation).width - 30 - left;
-
     ctx.textAlign = 'left';
-    const title = squad.title.trim() || DEFAULT_TITLE;
-    let size = 50;
-    setFont(size);
-    while (size > 30 && ctx.measureText(title).width > room) setFont(size -= 2);
-    ctx.fillText(ellipsize(title, room), left, 67);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.text;
+    ctx.fillText(text, left, middle + 1);
 }
 
 function drawPlayer(slot, player) {
@@ -375,12 +391,7 @@ function drawSquad() {
     drawPitch();
     drawHeader();
     slots.forEach((slot, i) => drawPlayer(slot, squad.players[i]));
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    setFont(25, false);
-    ctx.fillText(`Probashi-Footballers.com | Generated on ${todayISO()}`, W / 2, H - 29);
+    drawFooter();
 }
 
 // Today's date where the visitor is, as YYYY-MM-DD
