@@ -10,10 +10,14 @@
 
 .squad-layout {
     display: grid;
-    grid-template-columns: 225px minmax(0, 1fr) 330px;
+    /* Pitch is at most 620px wide; the three columns sit together in the middle */
+    grid-template-columns: 225px minmax(0, 620px) 330px;
+    justify-content: center;
     gap: 20px;
     align-items: start;
-    margin-top: 20px;
+    /* Same width as the About and Guide pages, unless that would squeeze the three columns */
+    max-width: max(80%, 1215px);
+    margin: 20px auto 0;
 }
 
 .squad-check {
@@ -312,7 +316,7 @@
 /* No room for three columns: settings go on top */
 @media (max-width: 1150px) {
     .squad-layout {
-        grid-template-columns: minmax(0, 1fr) 310px;
+        grid-template-columns: minmax(0, 620px) 310px;
     }
 
     .squad-settings {
