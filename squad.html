@@ -62,6 +62,9 @@
 
             <!-- Pitch: the canvas is exactly what gets saved; the buttons on top make it clickable -->
             <div class="squad-pitch-column">
+                <!-- Players placed outside their listed positions (page only, never in the saved image) -->
+                <div id="positionWarning" class="position-warning" aria-live="polite" hidden></div>
+
                 <div id="pitch" class="squad-pitch">
                     <canvas id="pitchCanvas" width="1080" height="1350" aria-hidden="true"></canvas>
                     <div id="slotButtons"></div>

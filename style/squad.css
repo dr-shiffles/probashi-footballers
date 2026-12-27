@@ -37,6 +37,27 @@
     height: 100%;
 }
 
+/* "Out of position" box above the pitch */
+.position-warning {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    background-color: #fff8e1;
+    border: 1px solid #e6c35c;
+    border-left: 4px solid #d99a00;
+    border-radius: 4px;
+    color: #5c4300;
+    font-size: 14px;
+}
+
+.position-warning[hidden] {
+    display: none;
+}
+
+.position-warning ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
 /* Invisible buttons over each player on the canvas */
 .slot-btn {
     position: absolute;

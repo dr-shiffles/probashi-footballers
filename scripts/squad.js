@@ -67,6 +67,9 @@ const SUITS = {
     ST:  ['ST', 'CF', 'FW']
 };
 
+// True if one of the player's listed positions suits this place in the formation
+const suitsPosition = (player, pos) => player.positions.some(code => SUITS[pos].includes(code));
+
 // Left-to-right spots (0 to 1) for a line of n players
 const WIDE_LINES = { 2: [0.13, 0.87], 3: [0.15, 0.5, 0.85], 4: [0.12, 0.37, 0.63, 0.88], 5: [0.1, 0.3, 0.5, 0.7, 0.9] };
 const NARROW_LINES = { 1: [0.5], 2: [0.34, 0.66], 3: [0.23, 0.5, 0.77] };
@@ -399,6 +402,34 @@ function render() {
     loadFonts().then(drawSquad);
     updateSlotButtons();
     updateActions();
+    updatePositionWarning();
+}
+
+// Warn about players placed outside their listed positions. Custom players and players
+// with no position in the database can't be checked, so they are skipped.
+function updatePositionWarning() {
+    const messages = [];
+    slots.forEach((slot, i) => {
+        const player = squad.players[i];
+        if (!player || !player.positions || !player.positions.length || suitsPosition(player, slot.pos)) return;
+        messages.push(`${player.name} is at ${slot.pos}, but is listed as ${player.positions.join(', ')}`);
+    });
+
+    const box = el('positionWarning');
+    const key = messages.join('|');
+    if (box.dataset.key === key) return;    // nothing changed: don't make screen readers repeat it
+    box.dataset.key = key;
+    box.hidden = !messages.length;
+
+    const heading = document.createElement('strong');
+    heading.textContent = messages.length === 1 ? '1 player is out of position' : `${messages.length} players are out of position`;
+    const list = document.createElement('ul');
+    list.append(...messages.map(text => {
+        const item = document.createElement('li');
+        item.textContent = text;
+        return item;
+    }));
+    box.replaceChildren(...(messages.length ? [heading, list] : []));
 }
 
 function slotLabel(i) {
@@ -490,7 +521,7 @@ function renderPlayerList() {
         addGroup('All players', matches);
     } else {
         const pos = slots[selected].pos;
-        const fits = p => p.positions.some(code => SUITS[pos].includes(code));
+        const fits = p => suitsPosition(p, pos);
         el('pickerTitle').textContent = `Players for ${slotLabel(selected)}`;
         addGroup(`Suits ${pos}`, matches.filter(fits));
         addGroup('Other players', matches.filter(p => !fits(p)));
