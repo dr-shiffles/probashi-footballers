@@ -9,6 +9,7 @@
         { href: 'index.html',   label: 'Men' },
         { href: 'women.html',   label: 'Women' },
         { href: 'stats.html',   label: 'Statistics' },
+        { href: 'squad.html',   label: 'Squad Builder' },
         { href: 'guide.html',   label: 'Guide' },
         { href: 'about.html',   label: 'About' },
         { href: 'contact.html', label: 'Contact' }

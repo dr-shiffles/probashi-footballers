@@ -595,8 +595,8 @@ footer p {
     color: #444;
 }
 
-/* Mobile menu and responsive adjustments */
-@media (max-width: 768px) {
+/* Menu button instead of the full menu when the links no longer fit */
+@media (max-width: 1150px) {
     .hamburger {
         display: flex;
     }
@@ -627,7 +627,10 @@ footer p {
         justify-content: center;
         padding: 12px;
     }
+}
 
+/* Mobile layout */
+@media (max-width: 768px) {
     .container {
         padding: 10px;
         max-width: 100%;

@@ -1,0 +1,363 @@
+/* Squad Builder page. Colours come from the variables in style.css. */
+
+.squad-layout {
+    display: grid;
+    grid-template-columns: 225px minmax(0, 1fr) 330px;
+    gap: 20px;
+    align-items: start;
+    margin-top: 20px;
+}
+
+.squad-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+/* Pitch */
+.squad-pitch-column {
+    width: 100%;
+    max-width: 620px;
+    margin: 0 auto;
+}
+
+.squad-pitch {
+    position: relative;
+    aspect-ratio: 1080 / 1350;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.squad-pitch canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Invisible buttons over each player on the canvas */
+.slot-btn {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 11%;
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+
+/* Ring drawn just around the circle, clear of the name below it */
+.slot-btn::before {
+    content: '';
+    position: absolute;
+    inset: 9%;
+    border: 3px solid transparent;
+    border-radius: 50%;
+}
+
+.slot-btn.filled {
+    cursor: grab;
+    touch-action: none;     /* lets players be dragged on touch screens */
+}
+
+.slot-btn:hover::before {
+    border-color: rgba(255, 255, 255, 0.65);
+}
+
+.slot-btn:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 2px;
+}
+
+.slot-btn.selected::before,
+.slot-btn.drop-target::before {
+    border-color: #ffd54a;
+}
+
+.drag-label {
+    position: fixed;
+    z-index: 1200;
+    transform: translate(-50%, -130%);
+    padding: 4px 10px;
+    border-radius: 4px;
+    background-color: var(--brand-dark);
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    pointer-events: none;
+}
+
+.squad-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 48px;
+}
+
+.squad-status {
+    font-size: 14px;
+    color: #555;
+}
+
+.squad-action-buttons {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+}
+
+.squad-action-buttons [hidden] {
+    display: none;
+}
+
+.squad-action-buttons .copy-link-btn {
+    min-height: 34px;
+}
+
+.squad-save {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--panel-border);
+    font-size: 14px;
+}
+
+.squad-save select {
+    padding: 9px 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.squad-save-btn {
+    flex: 1;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 4px;
+    background-color: var(--brand);
+    color: white;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.squad-save-btn:hover {
+    background-color: var(--brand-dark);
+}
+
+.squad-save-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+/* Player picker */
+.squad-picker {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 80px;
+    height: min(780px, calc(100vh - 100px));
+    padding: 15px;
+    background-color: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+}
+
+.picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.picker-header h2 {
+    color: var(--brand);
+    font-size: 16px;
+}
+
+.picker-close {
+    display: none;
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: none;
+    color: #444;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.picker-filters {
+    flex-direction: row;
+    margin-bottom: 10px;
+}
+
+.picker-filters select {
+    width: auto;
+}
+
+.picker-filters input {
+    flex: 1;
+    min-width: 0;
+}
+
+.player-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.player-list h3 {
+    position: sticky;
+    top: 0;
+    padding: 5px 10px;
+    background-color: var(--brand-tint-strong);
+    color: var(--brand);
+    font-size: 13px;
+}
+
+.player-option {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-bottom: 1px solid #eee;
+    background: none;
+    color: #333;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.player-option:hover {
+    background-color: var(--brand-tint);
+}
+
+.player-option:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+}
+
+.player-option small {
+    display: block;
+    color: #666;
+    font-size: 12px;
+}
+
+.player-option:disabled {
+    background: none;
+    color: #767676;
+    cursor: default;
+}
+
+.picker-message {
+    padding: 16px 12px;
+    color: #666;
+    font-size: 14px;
+}
+
+.custom-player {
+    margin: 12px 0 0;
+}
+
+.custom-player-row {
+    display: flex;
+    gap: 8px;
+}
+
+.picker-backdrop {
+    display: none;
+}
+
+/* No room for three columns: settings go on top */
+@media (max-width: 1150px) {
+    .squad-layout {
+        grid-template-columns: minmax(0, 1fr) 310px;
+    }
+
+    .squad-settings {
+        grid-column: 1 / -1;
+        position: static;
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 12px 16px;
+    }
+
+    .squad-settings h3 {
+        display: none;
+    }
+
+    .squad-settings .filter-group {
+        flex: 1 1 180px;
+        margin-bottom: 0;
+    }
+
+    .squad-settings .squad-check {
+        margin-bottom: 8px;
+    }
+
+    .squad-settings .reset-btn {
+        width: auto;
+    }
+}
+
+/* Phones: the picker is a sheet that opens when a position is tapped */
+@media (max-width: 768px) {
+    .squad-layout {
+        display: block;
+    }
+
+    .squad-picker {
+        display: none;
+        position: fixed;
+        z-index: 1100;
+        inset: auto 0 0 0;
+        height: 78vh;
+        height: 78dvh;
+        border-radius: 12px 12px 0 0;
+    }
+
+    .squad-picker.open {
+        display: flex;
+    }
+
+    .picker-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        z-index: 1090;
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    .picker-close {
+        display: block;
+    }
+
+    .player-option {
+        padding: 10px 12px;
+        font-size: 15px;
+    }
+
+    .player-option small {
+        font-size: 13px;
+    }
+
+    /* 16px stops iPhones zooming in when a field is tapped */
+    .squad-layout .filter-group input,
+    .squad-layout .filter-group select,
+    .squad-save select {
+        font-size: 16px;
+    }
+}
