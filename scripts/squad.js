@@ -246,7 +246,7 @@ function setFont(size, bold = true) {
 }
 
 // "🇧🇹 Paro FC", or just the club when there is no country (e.g. Unattached)
-const clubLabel = player => [player.flag, player.clubName].filter(Boolean).join(' ');
+const clubLabel = player => player.clubName ? [player.flag, player.clubName].filter(Boolean).join(' ') : '';
 
 // Shorten text with "…" until it fits
 function ellipsize(text, maxWidth) {
@@ -435,14 +435,18 @@ function drawSub(slot, player) {
     ctx.fill();
     ctx.stroke();
     const room = SUBS.width - 36;
-    const club = squad.showClubs && player.clubName ? clubLabel(player) : '';
+    // "LW, LM | 🇧🇹 Paro FC": positions first, then the club if clubs are switched on
+    const details = [
+        (player.positions || []).join(', '),
+        squad.showClubs ? clubLabel(player) : ''
+    ].filter(Boolean).join(' | ');
     ctx.fillStyle = COLORS.text;
     setFont(25);
-    ctx.fillText(ellipsize(player.name, room), left + 18, club ? middle - 11 : middle + 1);
-    if (club) {
+    ctx.fillText(ellipsize(player.name, room), left + 18, details ? middle - 11 : middle + 1);
+    if (details) {
         ctx.fillStyle = '#44543c';
         setFont(19, false);
-        ctx.fillText(ellipsize(club, room), left + 18, middle + 15);
+        ctx.fillText(ellipsize(details, room), left + 18, middle + 15);
     }
 }
 
