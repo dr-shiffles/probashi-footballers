@@ -305,10 +305,10 @@ function drawHeader() {
 function drawFooter() {
     const text = `Probashi-Footballers.com | Generated on ${todayISO()}`;
     const middle = (FIELD.y + FIELD.h + H) / 2;
-    const logoSize = 52;
+    const logoSize = 42;            // looks like 24px when the graphic is shown at its full 620px width
     const hasLogo = logo.complete && logo.naturalWidth > 0;
     setFont(25, false);
-    const logoSpace = hasLogo ? logoSize + 14 : 0;
+    const logoSpace = hasLogo ? logoSize + 12 : 0;
     let left = (W - logoSpace - ctx.measureText(text).width) / 2;
 
     if (hasLogo) {
