@@ -197,10 +197,6 @@ const COLORS = {
 };
 const FONT = '"Club Flags", "PT Sans", "Noto Sans Bengali", sans-serif';
 
-const logo = new Image();
-logo.onload = () => render();
-logo.src = 'img/logo_512x512.png';
-
 const slotX = slot => FIELD.x + slot.x * FIELD.w;
 const slotY = slot => FIELD.y + slot.y * FIELD.h;
 
@@ -301,28 +297,13 @@ function drawHeader() {
     ctx.fillText(ellipsize(squad.title.trim() || DEFAULT_TITLE, room), FIELD.x, middle);
 }
 
-// "[Logo] Probashi-Footballers.com | Generated on YYYY-MM-DD", centred
+// "Probashi-Footballers.com | Generated on YYYY-MM-DD", centred
 function drawFooter() {
-    const text = `Probashi-Footballers.com | Generated on ${todayISO()}`;
-    const middle = (FIELD.y + FIELD.h + H) / 2;
-    const logoSize = 42;            // looks like 24px when the graphic is shown at its full 620px width
-    const hasLogo = logo.complete && logo.naturalWidth > 0;
-    setFont(25, false);
-    const logoSpace = hasLogo ? logoSize + 12 : 0;
-    let left = (W - logoSpace - ctx.measureText(text).width) / 2;
-
-    if (hasLogo) {
-        ctx.fillStyle = 'white';
-        ctx.beginPath();
-        ctx.arc(left + logoSize / 2, middle, logoSize / 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.drawImage(logo, left, middle - logoSize / 2, logoSize, logoSize);
-        left += logoSpace;
-    }
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = COLORS.text;
-    ctx.fillText(text, left, middle + 1);
+    setFont(25, false);
+    ctx.fillText(`Probashi-Footballers.com | Generated on ${todayISO()}`, W / 2, (FIELD.y + FIELD.h + H) / 2 + 1);
 }
 
 function drawPlayer(slot, player) {
