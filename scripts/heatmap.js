@@ -49,6 +49,15 @@ function renderHeatmap() {
     const mapDiv = document.getElementById("player-map");
     if (!mapDiv) return;
 
+    // The map is drawn by Plotly, which loads from another website and can be blocked or offline
+    if (typeof Plotly === "undefined") {
+        mapDiv.className = "map-error";
+        mapDiv.setAttribute("role", "alert");
+        mapDiv.textContent = "The map could not be loaded. Refresh the page to try again.";
+        document.getElementById("heatmap-tabs").hidden = true;
+        return;
+    }
+
     const men   = countPlayers(menData);
     const women = countPlayers(womenData);
 

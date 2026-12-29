@@ -36,7 +36,7 @@ Each file has exactly **21 columns**, one player per line. The full rules are in
 - **Country codes:** `Birthplace` and `Citizenship` use ISO 3166-1 alpha-3 codes (e.g. BGD, USA, CHE). `Country` (club) and `NT` use FIFA codes (e.g. BAN, USA, SUI). England, Scotland and Wales use ENG, SCO and WAL in every column.
 - **National team level:** the second `Tier` column (column O) is the national team level (Senior, U20, etc.). The website labels it "Level"; the header in the file stays `Tier`.
 - **Notes (column L):** plain text or limited HTML: `<br>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<p>`, `<ul>`, `<ol>`, `<li>`, and `<a href="https://...">`. Other tags are removed by the website. **Keep each note on one line** (use `<br>`, never press Enter inside the cell), or the row will break.
-- **Last Update:** set to the date the row was changed (YYYY-MM-DD).
+- **Last Update:** the date of the player's last major change (YYYY-MM-DD): new caps, a club move or an important correction. Leave it alone for small edits such as ages, spelling or notes. The "Last Updated" date on the website follows this column.
 - **Player ID (column U):** a permanent ID for each player: `M` + 4 digits in `mens.csv` (e.g. `M0123`), `W` + 4 digits in `women.csv`. A new player gets the highest ID in the file plus one. Never change or reuse an ID, even when a player is renamed, moves club or is removed. It is not shown in the table, but is included in downloads.
 - **Blank values:** never leave a cell empty. Use `??` for unknown birth year, birth date or age, `~~~` for the club country of unattached players, and `-` for everything else.
 
@@ -74,7 +74,7 @@ This groups similar players together and makes the file easy to read.
 When changes are pushed to this folder, a **GitHub Action** automatically:
 
 - Brings the `Age` column up to date in both files (on `main` and `staging`)
-- Updates `lastUpdate.json` with the current timestamp (on `main` only)
+- Updates `lastUpdate.json` (on `main` only) with the time of the last major change: a new player, or a changed player whose `Last Update` moved to a later date. Age updates and small edits don't count
 
 The Action may add its own commit after yours, so pull before you edit again. You can also run it by hand from the **Actions** tab (**Update Ages and Timestamp** → **Run workflow**), e.g. on January 1.
 
@@ -88,6 +88,8 @@ A second GitHub Action (**Validate Player Data**) checks both CSV files on every
 - has a line break inside a cell (use `<br>` in Notes)
 - has an empty cell, or the wrong blank marker for its column (`??`, `~~~` or `-`, see above)
 - has a badly formatted year (`YYYY`), birth date (`MM/DD`), age, caps, goals or Last Update
+- uses an unknown position, club tier or national team level, or a badly formatted market value
+- has a space at the start or end of a cell
 - uses an unknown country code, or a FIFA code where an ISO code belongs (or the other way round)
 - has a Sorting String that doesn't match `Country,Last Name,Given Names,YYYY,Club Name`
 - has a Player ID that is missing, badly formatted, has the wrong letter for the file, or is used twice

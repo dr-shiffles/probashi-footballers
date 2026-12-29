@@ -81,8 +81,16 @@ const POSITION_NAMES = {
     LM: 'Left midfielders', RM: 'Right midfielders', MF: 'Midfielders (general)',
     LW: 'Left wingers', RW: 'Right wingers', CF: 'Centre-forwards', ST: 'Strikers', FW: 'Forwards (general)'
 };
-const SAME_POSITION = { DM: 'CDM', AM: 'CAM' };     // two codes for the same position
-const mainCode = code => SAME_POSITION[code] || code;
+
+// Out-of-position warnings are more relaxed than SUITS: any midfielder can play anywhere in
+// midfield, and the wide positions on the same side can be swapped.
+const MIDFIELD = [...AREAS.Midfielders, 'DM', 'AM'];
+const LEFT_SIDE = ['LW', 'LM', 'LWB', 'LB'];
+const RIGHT_SIDE = ['RW', 'RM', 'RWB', 'RB'];
+function isOutOfPosition(player, pos) {
+    const accepted = [SUITS[pos], MIDFIELD, LEFT_SIDE, RIGHT_SIDE].filter(codes => codes.includes(pos)).flat();
+    return !player.positions.some(code => accepted.includes(code));
+}
 
 // True if one of the player's listed positions suits this place in the formation
 const suitsPosition = (player, pos) => player.positions.some(code => SUITS[pos].includes(code));
@@ -129,6 +137,7 @@ const squad = {
     formation: DEFAULT_FORMATION,
     title: '',
     showClubs: true,
+    showFlags: true,        // flag of the country the player's club plays in
     showSubs: false,
     pool: 'men',                        // 'men' or 'women': a squad can only hold one of them
     // Places 0-10 are the starting 11, 11-22 the substitutes (kept even while substitutes are switched off).
@@ -165,13 +174,17 @@ let swapping = false;                   // true after "Swap", until another slot
 // while the players are loading, or after they failed to load, would erase it.
 let canSave = false;
 
+// True while looking at someone else's squad from a link: the visitor's own squad stays saved
+let viewingShared = false;
+
 function saveSquad() {
-    if (!canSave) return;
+    if (!canSave || viewingShared) return;
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
             formation: squad.formation,
             title: squad.title,
             clubs: squad.showClubs,
+            flags: squad.showFlags,
             subs: squad.showSubs,
             pool: squad.pool,
             // Database players are stored by ID only, so names and clubs stay up to date
@@ -180,24 +193,43 @@ function saveSquad() {
     } catch (error) { /* storage blocked: the page still works, it just isn't remembered */ }
 }
 
+function readSavedSquad() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return saved && typeof saved === 'object' ? saved : null;
+    } catch (error) {
+        return null;
+    }
+}
+
+// Show the squad from the link if there is one, or else the one remembered in this browser
 function restoreSquad() {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (error) { /* ignore */ }
-    if (!saved || typeof saved !== 'object') {
-        canSave = true;     // nothing to lose
+    const saved = readSavedSquad();
+    const shared = readSquadLink();
+    if (shared && applySquad(shared)) {
+        if (saved && Array.isArray(saved.players) && saved.players.some(Boolean)) {
+            viewingShared = true;       // ask before replacing their own squad
+        } else {
+            keepSharedSquad();
+        }
         return;
     }
-
     // If this squad's players didn't load, leave the saved copy alone for the next visit
-    const savedPool = Object.keys(pools).includes(saved.pool) ? saved.pool : squad.pool;
-    if (!pools[savedPool].length) return;
-    canSave = true;
+    if (!saved || applySquad(saved)) canSave = true;
+}
+
+// Fill the page's squad from a saved or shared one. Returns false if its players didn't load.
+function applySquad(saved) {
+    const savedPool = Object.keys(pools).includes(saved.pool) ? saved.pool : 'men';
+    if (!pools[savedPool].length) return false;
 
     if (Object.values(FORMATIONS).some(group => Object.keys(group).includes(saved.formation))) {
         squad.formation = saved.formation;
     }
     squad.title = String(saved.title || '').slice(0, 40);
     squad.showClubs = saved.clubs !== false;
+    // Squads saved before flags had their own checkbox: flags followed the clubs
+    squad.showFlags = typeof saved.flags === 'boolean' ? saved.flags : squad.showClubs;
     squad.showSubs = saved.subs === true;
     slots = currentSlots();
     squad.pool = savedPool;
@@ -213,6 +245,64 @@ function restoreSquad() {
         });
         removeRepeatedSubs();
     }
+    return true;
+}
+
+/* ==========================================================================
+ *  Shareable link: the whole squad is kept in the address, after the #, e.g.
+ *  squad#f=4-3-3&t=My%20XI&p=M0012-M0101--~Custom%20Name
+ *  p lists the places in order: a player ID, ~ and a name for a custom player, or nothing.
+ *  ========================================================================== */
+
+// Also encodes the characters used as separators, and ones that chat apps cut links at
+const encodeForLink = text => encodeURIComponent(text)
+    .replace(/[-!'()*._~]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
+function squadLink() {
+    const places = playersOnShow().map(p => !p ? '' : p.id || '~' + encodeForLink(p.name));
+    while (places.length && !places[places.length - 1]) places.pop();
+
+    const parts = [`f=${encodeForLink(squad.formation).replace(/%2D/g, '-')}`];
+    if (squad.title.trim()) parts.push(`t=${encodeForLink(squad.title.trim())}`);
+    if (squad.pool === 'women') parts.push('g=women');
+    if (!squad.showClubs) parts.push('c=0');
+    if (squad.showFlags !== squad.showClubs) parts.push(`l=${squad.showFlags ? 1 : 0}`);    // left out when the same as c
+    if (squad.showSubs) parts.push('s=1');
+    parts.push(`p=${places.join('-')}`);
+    return `${location.origin}${location.pathname}#${parts.join('&')}`;
+}
+
+// The squad in the page address, in the same form as the saved one, or null
+function readSquadLink() {
+    try {
+        const values = Object.fromEntries(location.hash.slice(1).split('&').map(part => part.split('=')));
+        const places = (values.p || '').split('-');
+        if (!places.some(Boolean) || !places.every(place => /^([MW]\d{4}|~.+|)$/.test(place))) return null;
+        return {
+            formation: decodeURIComponent(values.f || ''),
+            title: decodeURIComponent(values.t || ''),
+            clubs: values.c !== '0',
+            flags: values.l ? values.l === '1' : values.c !== '0',
+            subs: values.s === '1',
+            pool: values.g === 'women' ? 'women' : 'men',
+            players: places.map(place => {
+                if (!place) return null;
+                return place.startsWith('~') ? { name: decodeURIComponent(place.slice(1)) } : { id: place };
+            })
+        };
+    } catch (error) {
+        return null;    // damaged link
+    }
+}
+
+const clearLink = () => history.replaceState(null, '', location.pathname + location.search);
+
+// From now on the shared squad is the visitor's own
+function keepSharedSquad() {
+    viewingShared = false;
+    canSave = true;
+    clearLink();
+    saveSquad();
 }
 
 /* ==========================================================================
@@ -233,7 +323,12 @@ async function loadPool(pool, path) {
             flag: flagEmoji(row[COL.COUNTRY]),
             clubName: isBlankCode(row[COL.CLUB]) ? '' : row[COL.CLUB].trim(),
             positions: (row[COL.POSITIONS] || '').split(',').map(p => p.trim()).filter(p => !isBlankCode(p)),
-            birthYear: isBlankCode(row[COL.BIRTH_YEAR]) ? '' : row[COL.BIRTH_YEAR].trim()
+            birthYear: isBlankCode(row[COL.BIRTH_YEAR]) ? '' : row[COL.BIRTH_YEAR].trim(),
+            // Warnings shown next to the name in the player list
+            warnings: [
+                (row[COL.CLUB] || '').trim().toLowerCase() === 'retired' ? 'Retired' : '',
+                (row[COL.LAST_UPDATE] || '').trim() === 'Status Unknown' ? 'Status unknown' : ''
+            ].filter(Boolean)
         };
     }).filter(p => p.id).sort((a, b) => b.capped - a.capped || a.name.localeCompare(b.name));   // capped players first, then A to Z
     pools[pool].forEach(p => playersById.set(p.id, p));
@@ -286,8 +381,12 @@ function roundedRect(x, y, w, h, r) {
     ctx.closePath();
 }
 
-// "🇧🇹 Paro FC", or just the club when there is no country (e.g. Unattached)
-const clubLabel = player => player.clubName ? [player.flag, player.clubName].filter(Boolean).join(' ') : '';
+// "🇧🇹 Paro FC", or only the flag or the club, depending on the two checkboxes.
+// Players without a club country (e.g. Unattached) and custom players have no flag.
+const clubLabel = player => [
+    squad.showFlags ? player.flag : '',
+    squad.showClubs ? player.clubName : ''
+].filter(Boolean).join(' ');
 
 // Shorten text with "…" until it fits
 function ellipsize(text, maxWidth) {
@@ -417,13 +516,13 @@ function drawPlayer(slot, player) {
     ctx.fillText(slot.pos, x, y + 1);
     if (!player) return;
 
-    // Name (and club) on a dark label below the circle
+    // Name (and flag and club) on a dark label below the circle
     const maxWidth = labelWidth(slot);
     const { size, lines } = fitName(player.name, maxWidth - 16);
     const rows = lines.map(text => ({ text, size, bold: true, height: size + 3 }));
-    if (squad.showClubs && player.clubName) {
-        const club = clubLabel(player);
-        let clubSize = 20;
+    const club = clubLabel(player);
+    if (club) {
+        let clubSize = squad.showClubs ? 20 : 24;     // a flag on its own can be bigger
         setFont(clubSize, false);
         while (clubSize > 16 && ctx.measureText(club).width > maxWidth - 16) setFont(--clubSize, false);
         rows.push({ text: ellipsize(club, maxWidth - 16), size: clubSize, bold: false, height: 25 });
@@ -436,7 +535,7 @@ function drawPlayer(slot, player) {
     });
     const height = rows.reduce((sum, row) => sum + row.height, 0) + 6;
     let top = y + TOKEN_RADIUS + 5;
-    ctx.fillStyle = 'rgba(10, 26, 5, 0.86)';
+    ctx.fillStyle = 'rgba(39, 78, 19, 0.8)';
     roundedRect(x - width / 2 - 8, top, width + 16, height, 6);
     ctx.fill();
 
@@ -474,10 +573,10 @@ function drawSub(slot, player) {
     ctx.fill();
     ctx.stroke();
     const room = SUBS.width - 36;
-    // "LW, LM | 🇧🇹 Paro FC": positions first, then the club if clubs are switched on
+    // "LW, LM | 🇧🇹 Paro FC": positions first, then the flag and club if switched on
     const details = [
         (player.positions || []).join(', '),
-        squad.showClubs ? clubLabel(player) : ''
+        clubLabel(player)
     ].filter(Boolean).join(' | ');
     ctx.fillStyle = COLORS.text;
     setFont(25);
@@ -538,8 +637,8 @@ function render() {
     if (!el('countWarning').hidden) updateCountWarning();
 }
 
-// A squad needs all 11 places filled before it can be saved. Returns true if it's complete.
-// The box appears when someone tries to save too early, then counts down as they fill it.
+// Warn about empty places in the starting 11. Returns true if it's complete.
+// The box appears when someone tries to save or share too early, then counts down as they fill it.
 function updateCountWarning() {
     const empty = starters().map((p, i) => i).filter(i => !squad.players[i]);
     const box = el('countWarning');
@@ -556,7 +655,7 @@ function updatePositionWarning() {
     const messages = [];
     slots.slice(0, STARTERS).forEach((slot, i) => {      // substitutes can play anywhere
         const player = squad.players[i];
-        if (!player || !player.positions || !player.positions.length || suitsPosition(player, slot.pos)) return;
+        if (!player || !player.positions || !player.positions.length || !isOutOfPosition(player, slot.pos)) return;
         messages.push(`${player.name} is at ${slot.pos}, but is listed as ${player.positions.join(', ')}`);
     });
 
@@ -617,7 +716,11 @@ function updateActions() {
     const player = selected === null ? null : squad.players[selected];
     const count = starters().filter(Boolean).length;
     const subCount = playersOnShow().slice(STARTERS).filter(Boolean).length;
-    const subText = squad.showSubs ? ` ${subCount} of ${MAX_SUBS} substitutes picked.` : '';
+    // Turning substitutes off only hides them, so they come back when it's turned on again
+    const hiddenSubs = squad.players.slice(slots.length).filter(Boolean).length;
+    let subText = '';
+    if (squad.showSubs) subText = ` ${subCount} of ${MAX_SUBS} substitutes picked.`;
+    else if (hiddenSubs) subText = ` ${hiddenSubs} hidden substitute${hiddenSubs === 1 ? '' : 's'}.`;
     let status;
     if (swapping) status = `Pick the position to swap with ${player.name}.`;
     else if (player) status = `${slotLabel(selected)}: ${player.name}`;
@@ -629,7 +732,9 @@ function updateActions() {
     el('removePlayer').hidden = !player || swapping;
     el('swapPlayer').hidden = !player;
     el('swapPlayer').lastChild.textContent = swapping ? ' Cancel swap' : ' Swap';
-    el('clearSquad').disabled = count + subCount === 0;
+    el('clearSquad').disabled = !squad.players.some(Boolean);   // hidden substitutes count too
+    el('copySquadLink').disabled = count + subCount === 0;
+    el('sharedNotice').hidden = !viewingShared;
 }
 
 function playerOption(player, inSquad) {
@@ -640,6 +745,12 @@ function playerOption(player, inSquad) {
     const name = document.createElement(player.capped ? 'strong' : 'span');
     name.textContent = player.name;
     button.append(name);
+    player.warnings.forEach(text => {
+        const badge = document.createElement('span');
+        badge.className = 'player-warning';
+        badge.textContent = `⚠ ${text}`;
+        button.append(' ', badge);
+    });
     const details = document.createElement('small');
     details.textContent = [
         inSquad ? 'In your squad' : '',
@@ -648,20 +759,33 @@ function playerOption(player, inSquad) {
         player.birthYear ? `born ${player.birthYear}` : ''
     ].filter(Boolean).join(' · ');
     button.append(details);
-    button.addEventListener('click', () => addPlayer(player));
+    button.addEventListener('click', event => {
+        const slot = selected;
+        const byKeyboard = event.detail === 0;
+        if (addPlayer(player) && byKeyboard) focusAfterAdding(button, slot);
+    });
+    button.dataset.id = player.id;
     return button;
 }
 
-// Lower-case and without accents, so "Somesul" finds "Someşul"
-const searchable = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// The list is rebuilt when a player is added, which would send keyboard users back to the top of
+// the page. Go to the position that was being filled, or else to the next player in the list.
+function focusAfterAdding(button, slot) {
+    if (slot !== null) {
+        el('slotButtons').children[slot].focus();
+        return;
+    }
+    const options = [...el('playerList').querySelectorAll('.player-option')];
+    const added = options.findIndex(option => option.dataset.id === button.dataset.id);
+    const next = options.slice(added + 1).find(option => !option.disabled) || options.find(option => !option.disabled);
+    (next || el('playerSearch')).focus();
+}
 
 function renderPlayerList() {
-    const words = searchable(el('playerSearch').value).split(/\s+/).filter(Boolean);
+    const query = el('playerSearch').value;
+    const matchesSearch = searchTest(query);
     const used = new Set(playersOnShow().filter(p => p && p.id).map(p => p.id));
-    const matches = pools[squad.pool].filter(p => {
-        const text = searchable(`${p.name} ${p.club}`);
-        return words.every(word => text.includes(word));
-    });
+    const matches = pools[squad.pool].filter(p => matchesSearch(`${p.name} ${p.club}`));
 
     const list = el('playerList');
     const items = [];
@@ -707,7 +831,7 @@ function renderPlayerList() {
         items.push(message);
     }
     // Stay at the same spot when only the squad changed, so several substitutes can be picked in a row
-    const view = JSON.stringify([squad.pool, choice, forStarter && slots[selected].pos, words]);
+    const view = JSON.stringify([squad.pool, choice, forStarter && slots[selected].pos, query]);
     const scroll = list.dataset.view === view ? list.scrollTop : 0;
     list.dataset.view = view;
     list.replaceChildren(...items);
@@ -780,10 +904,21 @@ function addPlayer(player) {
     if (target === null) {
         const empty = slots.map((s, i) => i).filter(i => !squad.players[i]);
         const open = empty.filter(i => i < STARTERS);
-        // Exact position first, then a suitable one, then any empty place (substitutes last)
+        // Exact position first, then a suitable one, then the bench
         const codes = player.positions || [];
         target = open.find(i => codes.includes(slots[i].pos))
             ?? open.find(i => codes.some(code => SUITS[slots[i].pos].includes(code)))
+            ?? (codes.length ? empty.find(i => i >= STARTERS) : undefined);
+
+        // A goalkeeper only plays outfield if the visitor picks the position
+        if (target === undefined && empty.length && codes.length && codes.every(code => code === 'GK')) {
+            el('squadStatus').textContent = `You already have a goalkeeper. To add ${player.name}, select a position first.`;
+            return false;
+        }
+
+        // Only then a place that doesn't suit them, starting with ones that give no warning, and in
+        // goal last of all. A custom player has no listed positions, so any outfield place is fine.
+        target ??= open.find(i => codes.length && slots[i].pos !== 'GK' && !isOutOfPosition(player, slots[i].pos))
             ?? empty.find(i => slots[i].pos !== 'GK')
             ?? empty[0];
     }
@@ -927,7 +1062,7 @@ function startDrag(event, from) {
 }
 
 /* ==========================================================================
- *  Saving the image
+ *  Saving and sharing the image
  *  ========================================================================== */
 
 const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
@@ -942,33 +1077,97 @@ function checkWebPSupport() {
     option.textContent = 'WebP (not supported by this browser)';
 }
 
-async function saveImage() {
-    if (!updateCountWarning()) {
-        el('countWarning').scrollIntoView({ block: 'nearest' });
-        return;
+// Draw the finished graphic and turn it into an image file
+async function createImage(format) {
+    await loadFonts();
+    const image = document.createElement('canvas');
+    image.width = W;
+    try {
+        drawSquad(image, true);
+    } finally {
+        drawSquad();    // back to drawing on the page
     }
-    const button = el('saveImage');
-    const format = el('imageFormat').value;
+    const blob = await new Promise(resolve => image.toBlob(resolve, IMAGE_TYPES[format], 0.92));
+    if (!blob || blob.type !== IMAGE_TYPES[format]) throw new Error(`Could not create a ${format} image`);
+    const fileName = `probashi-squad-${squad.formation.toLowerCase().replace(/\s+/g, '-')}-${todayISO()}.${format}`;
+    return { blob, fileName };
+}
+
+// Show the squad's warnings in a pop-up. Resolves to true for Okay, false for Cancel or Escape.
+function confirmWarnings() {
+    const dialog = el('warningDialog');
+    const boxes = [el('countWarning'), el('positionWarning')].filter(box => !box.hidden);
+    if (!dialog.showModal) {    // older browsers
+        return Promise.resolve(confirm(`${boxes.map(box => box.innerText).join('\n\n')}\n\nDo you want to continue anyway?`));
+    }
+    el('warningDialogText').replaceChildren(...boxes.map(box => {
+        const copy = document.createElement('div');
+        copy.className = 'position-warning';
+        copy.append(...[...box.childNodes].map(node => node.cloneNode(true)));
+        return copy;
+    }));
+    return new Promise(resolve => {
+        dialog.returnValue = '';
+        dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
+        dialog.showModal();
+    });
+}
+
+// Runs a save or share. If the squad has warnings, asks first. The button is off while it works.
+async function checkThenRun(button, action) {
+    const complete = updateCountWarning();
+    if (!complete || !el('positionWarning').hidden) {
+        if (!await confirmWarnings()) return;
+        el('countWarning').hidden = true;       // they chose to go on without 11 players
+    }
     button.disabled = true;
     try {
-        await loadFonts();
-        const image = document.createElement('canvas');
-        image.width = W;
-        drawSquad(image, true);
-        const blob = await new Promise(resolve => image.toBlob(resolve, IMAGE_TYPES[format], 0.92));
-        if (!blob || blob.type !== IMAGE_TYPES[format]) throw new Error(`Could not create a ${format} image`);
+        await action();
+    } finally {
+        button.disabled = false;
+    }
+}
 
-        const fileName = `probashi-squad-${squad.formation.toLowerCase().replace(/\s+/g, '-')}-${todayISO()}.${format}`;
+const saveImage = () => checkThenRun(el('saveImage'), async () => {
+    try {
+        const { blob, fileName } = await createImage(el('imageFormat').value);
         downloadBlob(blob, fileName);
         el('squadStatus').textContent = `Image saved as ${fileName}`;
     } catch (error) {
         console.error('Error saving image:', error);
         el('squadStatus').textContent = 'The image could not be saved. Try another image type.';
-    } finally {
-        drawSquad();
-        button.disabled = false;
     }
+});
+
+// Phones and tablets: open the share menu with the image and a link to the squad.
+// Always a PNG, which every app accepts.
+const shareImage = () => checkThenRun(el('shareImage'), async () => {
+    try {
+        const { blob, fileName } = await createImage('png');
+        await navigator.share({
+            files: [new File([blob], fileName, { type: blob.type })],
+            text: `${squad.title.trim() || DEFAULT_TITLE}: ${squadLink()}`
+        });
+    } catch (error) {
+        if (error.name === 'AbortError') return;    // closed the share menu
+        console.error('Error sharing image:', error);
+        el('squadStatus').textContent = 'The image could not be shared. Try again, or use Save image.';
+    }
+});
+
+// The Share button only appears on touch devices that can share image files
+function checkShareSupport() {
+    if (!window.matchMedia('(pointer: coarse)').matches || !navigator.canShare) return;
+    const test = new File([''], 'test.png', { type: 'image/png' });
+    el('shareImage').hidden = !navigator.canShare({ files: [test] });
 }
+
+const copySquadLink = () => checkThenRun(el('copySquadLink'), async () => {
+    const copied = await copyText(squadLink());
+    el('squadStatus').textContent = copied
+        ? 'Link copied. Anyone who opens it sees this squad.'
+        : 'The link could not be copied.';
+});
 
 /* ==========================================================================
  *  Start
@@ -1001,6 +1200,7 @@ function setupControls() {
     el('formationSelect').addEventListener('change', e => changeFormation(e.target.value));
     el('squadTitle').addEventListener('input', e => { squad.title = e.target.value; render(); saveSquad(); });
     el('showClubs').addEventListener('change', e => { squad.showClubs = e.target.checked; render(); saveSquad(); });
+    el('showFlags').addEventListener('change', e => { squad.showFlags = e.target.checked; render(); saveSquad(); });
     el('showSubs').addEventListener('change', e => {
         squad.showSubs = e.target.checked;
         if (squad.showSubs) removeRepeatedSubs();
@@ -1022,6 +1222,17 @@ function setupControls() {
         update();
     });
     el('saveImage').addEventListener('click', saveImage);
+    el('shareImage').addEventListener('click', shareImage);
+    el('copySquadLink').addEventListener('click', copySquadLink);
+
+    el('keepShared').addEventListener('click', () => {
+        keepSharedSquad();
+        updateActions();
+        el('squadStatus').textContent = 'This is now your squad.';
+    });
+    el('leaveShared').addEventListener('click', () => { clearLink(); location.reload(); });
+    // A squad link opened while already on this page
+    window.addEventListener('hashchange', () => { if (readSquadLink()) location.reload(); });
 
     el('poolSelect').addEventListener('change', e => changePool(e.target.value));
     el('playerSearch').addEventListener('input', renderPlayerList);
@@ -1035,7 +1246,7 @@ function setupControls() {
     el('pickerBackdrop').addEventListener('click', closePicker);
     isPhone.addEventListener('change', closePicker);
     document.addEventListener('keydown', e => {
-        if (e.key !== 'Escape') return;
+        if (e.key !== 'Escape' || el('warningDialog').open) return;     // the pop-up closes itself
         if (el('picker').classList.contains('open')) closePicker();
         else if (selected !== null) selectSlot(null);
     });
@@ -1043,6 +1254,7 @@ function setupControls() {
 
 document.addEventListener('DOMContentLoaded', async () => {
     checkWebPSupport();
+    checkShareSupport();
     setupControls();
     buildSlotButtons();
     render();
@@ -1063,6 +1275,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     el('squadTitle').value = squad.title;
     el('poolSelect').value = squad.pool;
     el('showClubs').checked = squad.showClubs;
+    el('showFlags').checked = squad.showFlags;
     el('showSubs').checked = squad.showSubs;
     buildSlotButtons();
     render();

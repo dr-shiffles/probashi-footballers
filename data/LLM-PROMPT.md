@@ -144,7 +144,8 @@ Rules:
    * Senior National Team caps/goals take precedence. `NT Tier` should say `Senior`, if the player has U21/U19/etc national team caps, and then later gets senior caps, the caps/goals should only show the senior caps. In the notes, explain that the player has age-group caps in addition to any other comments added to the field previously. 
 
 6. **Last Update:**
-   * Set to today's date in `YYYY-MM-DD` format.
+   * Major changes (new player, new caps, club move, important correction): set to today's date in `YYYY-MM-DD` format.
+   * Small edits (age, spelling, notes): keep the existing date.
 
 7. **Sorting String:**
    * Auto-generate using the formula: `Club Country,Last Name,Given Names(s),YYYY,Club Name`

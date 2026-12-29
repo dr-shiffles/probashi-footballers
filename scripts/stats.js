@@ -4,13 +4,14 @@
 // Global variables (heatmap.js also reads these)
 let menData = [];
 let womenData = [];
+const failedData = [];   // "men" and/or "women" when their file couldn't be loaded
 
 // Position categories mapping
 const positionCategories = {
     'Forwards': ['ST', 'CF', 'FW'],
     'Midfielders': ['LM', 'CM', 'CAM', 'CDM', 'AM', 'DM', 'RM', 'MF'],
-    'Defenders': ['LB', 'CB', 'RB', 'DF'],
-    'Wingers': ['LW', 'RW', 'LWB', 'RWB'],
+    'Defenders': ['LB', 'CB', 'RB', 'LWB', 'RWB', 'DF'],
+    'Wingers': ['LW', 'RW'],
     'Goalkeepers': ['GK']
 };
 
@@ -25,15 +26,20 @@ async function loadAllData() {
     const loadingMessage = document.getElementById('loadingMessage');
     loadingMessage.style.display = 'block';
 
-    const loadOrWarn = (path, label) => loadCSV(path)
+    const loadOrWarn = (path, group) => loadCSV(path)
+        .then(rows => {
+            if (!rows.length) throw new Error(`${path} has no players`);
+            return rows;
+        })
         .catch(error => {
-            console.warn(`Error loading ${label} data:`, error);
+            console.error(`Error loading ${group}'s data:`, error);
+            failedData.push(group);
             return [];
         });
 
     const [men, women, updateData] = await Promise.all([
-        loadOrWarn('data/mens.csv', "men's"),
-        loadOrWarn('data/women.csv', "women's"),
+        loadOrWarn('data/mens.csv', 'men'),
+        loadOrWarn('data/women.csv', 'women'),
         loadLastUpdate()
     ]);
     menData = men;
@@ -41,9 +47,19 @@ async function loadAllData() {
     showStatsUpdated(updateData);
 
     loadingMessage.style.display = 'none';
+    showLoadError();
 
     // Notify any listeners (e.g. heatmap.js) that data is ready
     document.dispatchEvent(new Event('stats-data-ready'));
+}
+
+// Say so when a file couldn't be loaded, instead of showing 0 players
+function showLoadError() {
+    const box = document.getElementById('loadError');
+    box.hidden = failedData.length === 0;
+    if (box.hidden) return;
+    const groups = ['men', 'women'].filter(group => failedData.includes(group)).map(group => `${group}'s`).join(' and ');
+    box.textContent = `The ${groups} data could not be loaded, so some statistics are missing. Refresh the page to try again.`;
 }
 
 // "Last updated: <date>" in the page header
@@ -147,7 +163,8 @@ function displayStats() {
     // Set text only if the element exists in the HTML
     const safeSetText = (id, val) => {
         const el = document.getElementById(id);
-        if (el) el.textContent = val.toLocaleString();
+        const group = /women/i.test(id) ? 'women' : 'men';
+        if (el) el.textContent = failedData.includes(group) ? '—' : val.toLocaleString();
     };
 
     [['men', menStats], ['women', womenStats]].forEach(([prefix, stats]) => {
@@ -184,6 +201,14 @@ function displayStats() {
     renderAllLeaderboards();
 }
 
+// A table cell holding plain text, so nothing from the CSV is read as HTML
+function tableCell(className, text) {
+    const cell = document.createElement('td');
+    cell.className = className;
+    cell.textContent = text;
+    return cell;
+}
+
 // Top 5 Countries table
 function renderTopCountriesTable(targetElementId, countryCounts) {
     const tableBody = document.getElementById(targetElementId);
@@ -202,11 +227,11 @@ function renderTopCountriesTable(targetElementId, countryCounts) {
 
     sortedCountries.forEach(([code, count], index) => {
         const row = document.createElement('tr');
-        row.innerHTML = `
-        <td class="top-country-rank">#${index + 1}</td>
-        <td class="top-country-name">${countryName(code)}</td>
-        <td class="number-cell">${count.toLocaleString()}</td>
-        `;
+        row.append(
+            tableCell('top-country-rank', `#${index + 1}`),
+            tableCell('top-country-name', countryName(code)),
+            tableCell('number-cell', count.toLocaleString())
+        );
         tableBody.appendChild(row);
     });
 }
@@ -259,19 +284,20 @@ function renderLeaderboard(tbodyId, data, sortBy, limit = 10) {
     }
 
     board.forEach((player, index) => {
-        const appClass  = sortBy === 'appearances' ? 'leaderboard-highlight' : '';
-        const goalClass = sortBy === 'goals'       ? 'leaderboard-highlight' : '';
+        const numberClass = column => sortBy === column ? 'number-cell leaderboard-highlight' : 'number-cell';
+
+        const playerCell = tableCell('leaderboard-player', `${player.name} `);
+        const club = document.createElement('small');
+        club.textContent = player.clubInfo;
+        playerCell.append(club);
 
         const row = document.createElement('tr');
-        row.innerHTML = `
-        <td class="leaderboard-rank">#${index + 1}</td>
-        <td class="leaderboard-player">
-        ${player.name}
-        <small>${player.clubInfo}</small>
-        </td>
-        <td class="number-cell ${appClass}">${player.appearances.toLocaleString()}</td>
-        <td class="number-cell ${goalClass}">${player.goals.toLocaleString()}</td>
-        `;
+        row.append(
+            tableCell('leaderboard-rank', `#${index + 1}`),
+            playerCell,
+            tableCell(numberClass('appearances'), player.appearances.toLocaleString()),
+            tableCell(numberClass('goals'), player.goals.toLocaleString())
+        );
         tbody.appendChild(row);
     });
 }

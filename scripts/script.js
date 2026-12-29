@@ -152,7 +152,7 @@ function populateFilterDropdowns() {
         const position = player[COL.POSITIONS];
         if (!isBlankCode(position)) {
             position.split(',').map(p => p.trim()).forEach(p => {
-                if (!isBlankCode(p)) positions.add(p);
+                if (!isBlankCode(p)) positions.add(mainCode(p));   // AM/CAM and DM/CDM are merged
             });
         }
 
@@ -379,6 +379,9 @@ document.addEventListener('click', event => {
     closeNotesPopover();
 });
 
+// Scrolling the table closes it too, since its button has moved away
+document.querySelector('.table-container').addEventListener('scroll', closeNotesPopover, { passive: true });
+
 // Escape also closes it
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape') closeNotesPopover();
@@ -411,8 +414,10 @@ function sortFilteredData() {
         let valB = b[columnIndex] || '';
 
         if (type === 'number') {
-            valA = parseFloat(valA) || 0;
-            valB = parseFloat(valB) || 0;
+            // Unknown values (??, -) go last in both directions
+            valA = parseFloat(valA);
+            valB = parseFloat(valB);
+            if (isNaN(valA) || isNaN(valB)) return isNaN(valA) - isNaN(valB);
         } else if (type === 'value') {
             valA = parseMarketValue(valA);
             valB = parseMarketValue(valB);
@@ -436,6 +441,10 @@ function updateSortIcons(activeCol, direction) {
         const icon = th.querySelector('.sort-icon');
         const colIndex = parseInt(th.getAttribute('data-col'));
 
+        // Tells screen readers which column is sorted
+        if (colIndex === activeCol) th.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+
         if (icon) {
             if (colIndex === activeCol) {
                 icon.className = direction === 'asc' ? 'fas fa-sort-up sort-icon' : 'fas fa-sort-down sort-icon';
@@ -452,7 +461,7 @@ function updateSortIcons(activeCol, direction) {
 
 // Apply filters to the data
 function applyFilters() {
-    const nameFilterValue = nameFilter.value.toLowerCase();
+    const matchesSearch = searchTest(nameFilter.value);   // same search as the Squad Builder
     const positionFilterValue = positionFilter.value;
     const birthYearFilterValue = birthYearFilter.value;
     const countryFilterValue = countryFilter.value;
@@ -460,12 +469,10 @@ function applyFilters() {
     const ntFilterValue = ntFilter.value;
 
     filteredData = playersData.filter(player => {
-        if (nameFilterValue && !getPlayerName(player).toLowerCase().includes(nameFilterValue)) {
-            return false;
-        }
+        if (!matchesSearch(`${getPlayerName(player)} ${formatClub(player)}`)) return false;
 
         if (positionFilterValue && player[COL.POSITIONS]) {
-            const positions = player[COL.POSITIONS].split(',').map(p => p.trim());
+            const positions = player[COL.POSITIONS].split(',').map(p => mainCode(p.trim()));
             if (!positions.includes(positionFilterValue)) return false;
         }
 
@@ -513,11 +520,13 @@ function applyFilters() {
 const URL_VALUE_NAMES = { [UNKNOWN_VALUE]: 'unknown', '-': 'unattached' };
 
 function toURLValue(filter, value) {
+    if (filter.el === nameFilter) return value;     // typed text, not a list choice
     if (filter.el === countryFilter && value === UNKNOWN_VALUE) return 'unattached';
     return URL_VALUE_NAMES[value] || value;
 }
 
 function fromURLValue(filter, value) {
+    if (filter.el === nameFilter) return value;     // typed text, not a list choice
     if (value === 'unknown' || (value === 'unattached' && filter.el !== tierFilter)) return UNKNOWN_VALUE;
     if (value === 'unattached' && filter.el === tierFilter) return '-';
     return value;
@@ -560,7 +569,8 @@ function restoreStateFromURL() {
 
     FILTERS.forEach(filter => {
         if (!params.has(filter.param)) return;
-        const value = fromURLValue(filter, params.get(filter.param).trim());
+        let value = fromURLValue(filter, params.get(filter.param).trim());
+        if (filter.el === positionFilter) value = mainCode(value.toUpperCase());   // older links may say AM or DM
         // Only use values the dropdown actually offers; ignore anything else
         if (filter.el.tagName === 'SELECT') {
             const option = [...filter.el.options].find(o => o.value.toUpperCase() === value.toUpperCase());
@@ -750,25 +760,7 @@ function downloadFilteredCSV() {
 async function copyViewLink() {
     const button = document.getElementById('copyLink');
     const label = button.querySelector('.copy-link-label');
-    const url = location.href;
-
-    let copied = false;
-    try {
-        await navigator.clipboard.writeText(url);
-        copied = true;
-    } catch (e) {
-        // Older browsers: fall back to a temporary text box
-        const box = document.createElement('textarea');
-        box.value = url;
-        box.setAttribute('readonly', '');
-        box.style.position = 'fixed';
-        box.style.opacity = '0';
-        document.body.appendChild(box);
-        box.select();
-        try { copied = document.execCommand('copy'); } catch (e2) { copied = false; }
-        box.remove();
-    }
-
+    const copied = await copyText(location.href);
     label.textContent = copied ? 'Link copied!' : 'Copy failed';
     button.classList.toggle('copied', copied);
     clearTimeout(copyViewLink.timer);
@@ -854,6 +846,13 @@ function setupEventListeners() {
     }
 
     document.querySelectorAll('th.sortable').forEach(th => {
+        // A real button inside the header, so sorting also works with Tab and Enter
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sort-btn';
+        button.append(...th.childNodes);
+        th.append(button);
+        // Clicks on the button reach the header too, so the whole cell stays clickable
         th.addEventListener('click', () => {
             sortData(parseInt(th.getAttribute('data-col')), th.getAttribute('data-type'));
         });

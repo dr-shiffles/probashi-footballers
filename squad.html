@@ -33,15 +33,28 @@
     <div class="container">
         <header>
             <h1>Squad Builder</h1>
-            <p>Pick a formation, fill it with players from the database, and save it as an image.</p>
+            <p>Build your dream XI with Probashi Footballers.</p>
         </header>
 
+        <!-- Shown when a shared link is opened by someone who already has a squad of their own -->
+        <div id="sharedNotice" class="shared-notice" role="status" hidden>
+            <p><strong>You are viewing a shared squad.</strong> Your own squad is still saved. Changes here are not remembered unless you keep this one.</p>
+            <div class="squad-action-buttons">
+                <button type="button" id="leaveShared" class="copy-link-btn">Back to my squad</button>
+                <button type="button" id="keepShared" class="copy-link-btn">Replace mine with this</button>
+            </div>
+        </div>
+
         <div class="squad-layout">
-            <!-- Left column: settings, then any warnings -->
+            <!-- Left column: settings, then how to use -->
             <div class="squad-side">
                 <!-- Squad settings -->
                 <div class="filter-sidebar squad-settings">
                     <h3><i class="fas fa-sliders" aria-hidden="true"></i> Squad</h3>
+
+                    <label class="squad-check">
+                        <input type="checkbox" id="showSubs"> Enable substitutes
+                    </label>
 
                     <div class="filter-group">
                         <label for="formationSelect">Formation</label>
@@ -54,11 +67,11 @@
                     </div>
 
                     <label class="squad-check">
-                        <input type="checkbox" id="showClubs" checked> Show clubs on the graphic
+                        <input type="checkbox" id="showClubs" checked> Show club names
                     </label>
 
-                    <label class="squad-check">
-                        <input type="checkbox" id="showSubs"> Enable substitutes
+                    <label class="squad-check" title="The country each player's club plays in">
+                        <input type="checkbox" id="showFlags" checked> Show country flags
                     </label>
 
                     <button type="button" id="clearSquad" class="reset-btn">
@@ -66,11 +79,16 @@
                     </button>
                 </div>
 
-                <!-- Shown when saving with fewer than 11 players on the pitch -->
-                <div id="countWarning" class="position-warning" role="alert" hidden></div>
-
-                <!-- Players placed outside their listed positions (page only, never in the saved image) -->
-                <div id="positionWarning" class="position-warning" aria-live="polite" hidden></div>
+                <!-- Only on wide screens, where there is room below the settings -->
+                <div class="filter-sidebar squad-help">
+                    <h3><i class="fas fa-circle-question" aria-hidden="true"></i> How to use</h3>
+                    <ol>
+                        <li>Choose a formation.</li>
+                        <li>Select a position, then pick a player.</li>
+                        <li>Drag players to swap them.</li>
+                        <li>Save the image or copy the link to share it.</li>
+                    </ol>
+                </div>
             </div>
 
             <!-- Pitch: the canvas is exactly what gets saved; the buttons on top make it clickable -->
@@ -102,7 +120,20 @@
                     <button type="button" id="saveImage" class="squad-save-btn">
                         <i class="fas fa-download" aria-hidden="true"></i> Save image
                     </button>
+                    <!-- Only shown on phones and tablets that can share images -->
+                    <button type="button" id="shareImage" class="copy-link-btn" hidden>
+                        <i class="fas fa-share-nodes" aria-hidden="true"></i> Share image
+                    </button>
+                    <button type="button" id="copySquadLink" class="copy-link-btn" title="Copy a link that opens this squad">
+                        <i class="fas fa-link" aria-hidden="true"></i> Copy squad link
+                    </button>
                 </div>
+
+                <!-- Shown after trying to save or share with fewer than 11 players on the pitch -->
+                <div id="countWarning" class="position-warning" role="alert" hidden></div>
+
+                <!-- Players placed outside their listed positions (page only, never in the saved image) -->
+                <div id="positionWarning" class="position-warning" aria-live="polite" hidden></div>
             </div>
 
             <!-- Player picker: a side panel on wide screens, a pop-up sheet on small ones -->
@@ -141,6 +172,19 @@
                 </form>
             </section>
         </div>
+
+        <!-- Shown before saving or sharing a squad that has warnings -->
+        <dialog id="warningDialog" class="warning-dialog" aria-labelledby="warningDialogTitle">
+            <form method="dialog">
+                <h2 id="warningDialogTitle"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Check your squad</h2>
+                <div id="warningDialogText"></div>
+                <p>Do you want to continue anyway?</p>
+                <div class="warning-dialog-buttons">
+                    <button type="submit" value="cancel" class="copy-link-btn">Cancel</button>
+                    <button type="submit" value="ok" class="squad-save-btn">Okay</button>
+                </div>
+            </form>
+        </dialog>
 
         <footer></footer>
     </div>

@@ -11,6 +11,15 @@ Launched in August 2025 with just a handful of listings, the database has grown 
 
 ---
 
+## Website Features
+
+- **Men's and women's databases:** search, filter and sort players, and share a link to the results
+- **Statistics:** a map of where players' clubs are, positions, and Bangladesh national team leaders
+- **Squad Builder:** pick a formation, fill it with players from the database, then save the squad as an image or share it with a link. Squads are remembered in your browser only
+- **Guide:** what each column and code means
+
+---
+
 ## Data Sources & Methodology
 
 To ensure accuracy and comprehensive coverage, our database is compiled from a variety of public and community-sourced channels, including:
