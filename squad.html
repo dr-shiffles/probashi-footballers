@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Squad Builder | Probashi-Footballers.com</title>
+    <meta name="description" content="Pick a formation, build your Bangladeshi-origin XI from the database, and save it as an image.">
+    <!-- Link previews (Facebook, WhatsApp, X, etc.) -->
+    <link rel="canonical" href="https://probashi-footballers.com/squad">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Probashi Footballers">
+    <meta property="og:url" content="https://probashi-footballers.com/squad">
+    <meta property="og:title" content="Squad Builder | Probashi Footballers">
+    <meta property="og:description" content="Pick a formation, build your Bangladeshi-origin XI from the database, and save it as an image.">
+    <meta property="og:image" content="https://probashi-footballers.com/img/social-preview.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Probashi Footballers logo: tracking the global pipeline of Bangladeshi-origin football talent">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@probashisoccer">
+    <meta name="twitter:title" content="Squad Builder | Probashi Footballers">
+    <meta name="twitter:description" content="Pick a formation, build your Bangladeshi-origin XI from the database, and save it as an image.">
+    <meta name="twitter:image" content="https://probashi-footballers.com/img/social-preview.png">
+    <link rel="icon" type="image/x-icon" href="img/favicon.ico">
+    <link rel="stylesheet" href="style/style.css">
+    <link rel="stylesheet" href="style/squad.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <script src="scripts/layout.js"></script>
+
+    <div class="container">
+        <header>
+            <h1>Squad Builder</h1>
+            <p>Build your dream XI with Probashi Footballers.</p>
+        </header>
+
+        <!-- Shown when a shared link is opened by someone who already has a squad of their own -->
+        <div id="sharedNotice" class="shared-notice" role="status" hidden>
+            <p><strong>You are viewing a shared squad.</strong> Your own squad is still saved. Changes here are not remembered unless you keep this one.</p>
+            <div class="squad-action-buttons">
+                <button type="button" id="leaveShared" class="copy-link-btn">Back to my squad</button>
+                <button type="button" id="keepShared" class="copy-link-btn">Replace mine with this</button>
+            </div>
+        </div>
+
+        <div class="squad-layout">
+            <!-- Left column: settings, then how to use -->
+            <div class="squad-side">
+                <!-- Squad settings -->
+                <div class="filter-sidebar squad-settings">
+                    <h3><i class="fas fa-sliders" aria-hidden="true"></i> Squad</h3>
+
+                    <label class="squad-check">
+                        <input type="checkbox" id="showSubs"> Enable substitutes
+                    </label>
+
+                    <div class="filter-group">
+                        <label for="formationSelect">Formation</label>
+                        <select id="formationSelect"></select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="squadTitle">Squad name</label>
+                        <input type="text" id="squadTitle" maxlength="40" placeholder="Bangladesh Dream XI" autocomplete="off">
+                    </div>
+
+                    <label class="squad-check">
+                        <input type="checkbox" id="showClubs" checked> Show club names
+                    </label>
+
+                    <label class="squad-check" title="The country each player's club plays in">
+                        <input type="checkbox" id="showFlags" checked> Show country flags
+                    </label>
+
+                    <button type="button" id="clearSquad" class="reset-btn">
+                        <i class="fas fa-trash" aria-hidden="true"></i> Clear players
+                    </button>
+                </div>
+
+                <!-- Only on wide screens, where there is room below the settings -->
+                <div class="filter-sidebar squad-help">
+                    <h3><i class="fas fa-circle-question" aria-hidden="true"></i> How to use</h3>
+                    <ol>
+                        <li>Choose a formation.</li>
+                        <li>Select a position, then pick a player.</li>
+                        <li>Drag players to swap them.</li>
+                        <li>Save the image or copy the link to share it.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- Pitch: the canvas is exactly what gets saved; the buttons on top make it clickable -->
+            <div class="squad-pitch-column">
+                <div id="pitch" class="squad-pitch">
+                    <canvas id="pitchCanvas" width="1080" height="1350" aria-hidden="true"></canvas>
+                    <div id="slotButtons"></div>
+                </div>
+
+                <div class="squad-actions">
+                    <p id="squadStatus" class="squad-status" role="status"></p>
+                    <div class="squad-action-buttons">
+                        <button type="button" id="swapPlayer" class="copy-link-btn" hidden>
+                            <i class="fas fa-right-left" aria-hidden="true"></i> Swap
+                        </button>
+                        <button type="button" id="removePlayer" class="copy-link-btn" hidden>
+                            <i class="fas fa-xmark" aria-hidden="true"></i> Remove
+                        </button>
+                    </div>
+                </div>
+
+                <div class="squad-save">
+                    <label for="imageFormat">Image type</label>
+                    <select id="imageFormat">
+                        <option value="png">PNG</option>
+                        <option value="jpg">JPG</option>
+                        <option value="webp">WebP</option>
+                    </select>
+                    <button type="button" id="saveImage" class="squad-save-btn">
+                        <i class="fas fa-download" aria-hidden="true"></i> Save image
+                    </button>
+                    <!-- Only shown on phones and tablets that can share images -->
+                    <button type="button" id="shareImage" class="copy-link-btn" hidden>
+                        <i class="fas fa-share-nodes" aria-hidden="true"></i> Share image
+                    </button>
+                    <button type="button" id="copySquadLink" class="copy-link-btn" title="Copy a link that opens this squad">
+                        <i class="fas fa-link" aria-hidden="true"></i> Copy squad link
+                    </button>
+                </div>
+
+                <!-- Shown after trying to save or share with fewer than 11 players on the pitch -->
+                <div id="countWarning" class="position-warning" role="alert" hidden></div>
+
+                <!-- Players placed outside their listed positions (page only, never in the saved image) -->
+                <div id="positionWarning" class="position-warning" aria-live="polite" hidden></div>
+            </div>
+
+            <!-- Player picker: a side panel on wide screens, a pop-up sheet on small ones -->
+            <div id="pickerBackdrop" class="picker-backdrop" hidden></div>
+            <section id="picker" class="squad-picker" aria-labelledby="pickerTitle">
+                <div class="picker-header">
+                    <h2 id="pickerTitle">Players</h2>
+                    <button type="button" id="closePicker" class="picker-close" aria-label="Close player list">
+                        <i class="fas fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <div class="picker-filters filter-group">
+                    <select id="poolSelect" aria-label="Player list">
+                        <option value="men">Men</option>
+                        <option value="women">Women</option>
+                    </select>
+                    <input type="search" id="playerSearch" placeholder="Search name or club..." aria-label="Search players by name or club" autocomplete="off">
+                </div>
+
+                <!-- Hidden while a place on the pitch is selected: the list is then sorted for that place -->
+                <div id="positionGroup" class="filter-group picker-position">
+                    <select id="positionSelect" aria-label="Sort or filter players by position"></select>
+                </div>
+
+                <div id="playerList" class="player-list">
+                    <p class="picker-message">Loading players...</p>
+                </div>
+
+                <form id="customForm" class="custom-player filter-group">
+                    <label for="customName">Custom player (not in the database)</label>
+                    <div class="custom-player-row">
+                        <input type="text" id="customName" maxlength="40" placeholder="Type a name..." autocomplete="off">
+                        <button type="submit" class="copy-link-btn">Add</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <!-- Shown before saving or sharing a squad that has warnings -->
+        <dialog id="warningDialog" class="warning-dialog" aria-labelledby="warningDialogTitle">
+            <form method="dialog">
+                <h2 id="warningDialogTitle"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Check your squad</h2>
+                <div id="warningDialogText"></div>
+                <p>Do you want to continue anyway?</p>
+                <div class="warning-dialog-buttons">
+                    <button type="submit" value="cancel" class="copy-link-btn">Cancel</button>
+                    <button type="submit" value="ok" class="squad-save-btn">Okay</button>
+                </div>
+            </form>
+        </dialog>
+
+        <footer></footer>
+    </div>
+
+    <script src="scripts/countries.js"></script>
+    <script src="scripts/common.js"></script>
+    <script src="scripts/squad.js"></script>
+</body>
+</html>

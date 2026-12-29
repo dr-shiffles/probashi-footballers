@@ -42,6 +42,9 @@
             <p>Loading player data...</p>
         </div>
 
+        <!-- Shown when a data file can't be loaded -->
+        <div id="loadError" class="load-error" role="alert" hidden></div>
+
         <!-- ==========================================================================
              FIRST ROW: Dual-National Count & National Team Callups (3 Columns)
              ========================================================================== -->
@@ -251,7 +254,7 @@
                         <td class="number-cell" id="forwardsRowWomen">0</td>
                     </tr>
                     <tr>
-                        <td class="category-name">Wingers (LW, RW, LWB, RWB)</td>
+                        <td class="category-name">Wingers (LW or RW)</td>
                         <td class="number-cell" id="wingersRowMen">0</td>
                         <td class="number-cell" id="wingersRowWomen">0</td>
                     </tr>
@@ -261,7 +264,7 @@
                         <td class="number-cell" id="midfieldersRowWomen">0</td>
                     </tr>
                     <tr>
-                        <td class="category-name">Defenders (LB, CB, RB, or DF)</td>
+                        <td class="category-name">Defenders (LB, CB, RB, LWB, RWB, or DF)</td>
                         <td class="number-cell" id="defendersRowMen">0</td>
                         <td class="number-cell" id="defendersRowWomen">0</td>
                     </tr>

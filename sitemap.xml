@@ -4,50 +4,44 @@
 
   <url>
        <loc>https://probashi-footballers.com/</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
+       <lastmod>2026-12-28T00:00:00+00:00</lastmod>
        <changefreq>daily</changefreq>
        <priority>1.0000</priority>
   </url>
   <url>
        <loc>https://probashi-footballers.com/women</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
+       <lastmod>2026-12-28T00:00:00+00:00</lastmod>
        <changefreq>daily</changefreq>
        <priority>0.6400</priority>
   </url>
   <url>
        <loc>https://probashi-footballers.com/stats</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
+       <lastmod>2026-12-28T00:00:00+00:00</lastmod>
+       <changefreq>daily</changefreq>
+       <priority>0.6400</priority>
+  </url>
+  <url>
+       <loc>https://probashi-footballers.com/squad</loc>
+       <lastmod>2026-12-28T00:00:00+00:00</lastmod>
        <changefreq>daily</changefreq>
        <priority>0.6400</priority>
   </url>
   <url>
        <loc>https://probashi-footballers.com/about</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
+       <lastmod>2026-12-03T00:00:00+00:00</lastmod>
        <changefreq>daily</changefreq>
        <priority>0.6400</priority>
   </url>
   <url>
        <loc>https://probashi-footballers.com/guide</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
+       <lastmod>2026-12-28T00:00:00+00:00</lastmod>
        <changefreq>daily</changefreq>
        <priority>0.6400</priority>
   </url>
   <url>
        <loc>https://probashi-footballers.com/contact</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
+       <lastmod>2026-12-03T00:00:00+00:00</lastmod>
        <changefreq>daily</changefreq>
        <priority>0.6400</priority>
-  </url>
-  <url>
-       <loc>https://probashi-footballers.com/data/mens.csv</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
-       <changefreq>daily</changefreq>
-       <priority>0.5120</priority>
-  </url>
-  <url>
-       <loc>https://probashi-footballers.com/data/women.csv</loc>
-       <lastmod>2026-08-07T02:52:59+00:00</lastmod>
-       <changefreq>daily</changefreq>
-       <priority>0.5120</priority>
   </url>
 </urlset>

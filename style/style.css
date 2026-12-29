@@ -510,8 +510,19 @@ tbody tr:hover {
     font-weight: bold;
 }
 
+.nav-menu a:focus-visible,
+.hamburger:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
 .hamburger {
     display: none;
+    order: 1;               /* after the menu on screen, before it for the keyboard */
+    padding: 10px;
+    margin-right: -10px;
+    border: none;
+    background: none;
     cursor: pointer;
     flex-direction: column;
     gap: 4px;
@@ -595,8 +606,8 @@ footer p {
     color: #444;
 }
 
-/* Mobile menu and responsive adjustments */
-@media (max-width: 768px) {
+/* Menu button instead of the full menu when the links no longer fit */
+@media (max-width: 1150px) {
     .hamburger {
         display: flex;
     }
@@ -609,7 +620,8 @@ footer p {
         background-color: var(--brand);
         width: 100%;
         text-align: center;
-        transition: 0.3s;
+        visibility: hidden;     /* keeps the closed menu's links out of keyboard reach */
+        transition: left 0.3s, visibility 0.3s;
         box-shadow: 0 10px 10px rgba(0, 0, 0, 0.1);
         padding: 20px 0;
         gap: 0;
@@ -617,6 +629,7 @@ footer p {
 
     .nav-menu.active {
         left: 0;
+        visibility: visible;
     }
 
     .nav-item {
@@ -627,7 +640,10 @@ footer p {
         justify-content: center;
         padding: 12px;
     }
+}
 
+/* Mobile layout */
+@media (max-width: 768px) {
     .container {
         padding: 10px;
         max-width: 100%;
@@ -880,6 +896,25 @@ th.sortable:hover {
 
 th.active-sort {
     background-color: var(--brand-dark); /* Darker green when active */
+}
+
+/* The button inside a sortable header looks like the header's own text */
+.sort-btn {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    white-space: inherit;
+    cursor: pointer;
+}
+
+.sort-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
 }
 
 .sort-icon {

@@ -1,4 +1,5 @@
-// common.js - helpers shared by the player pages (script.js) and the stats page (stats.js).
+// common.js - helpers shared by the player pages (script.js), the stats page (stats.js)
+// and the squad builder (squad.js).
 
 // Column positions in mens.csv / women.csv
 const COL = {
@@ -120,4 +121,59 @@ function formatClub(player) {
 
     const countryTier = isBlankCode(tier) ? country : `${country}-${tier}`;
     return `${club} (${countryTier})`;
+}
+
+// Two codes for the same position: AM is CAM, DM is CDM
+const SAME_POSITION = { DM: 'CDM', AM: 'CAM' };
+const mainCode = code => SAME_POSITION[code] || code;
+
+// Lower-case and without accents, so "Somesul" finds "Someşul"
+const searchable = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Search by name or club. Returns a test that is true when the text has every word typed, in any order.
+function searchTest(query) {
+    const words = searchable(query).split(/\s+/).filter(Boolean);
+    return text => {
+        const target = searchable(text);
+        return words.every(word => target.includes(word));
+    };
+}
+
+// Copy text to the clipboard. Returns true if it worked.
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch (e) {
+        // Older browsers: fall back to a temporary text box
+        const box = document.createElement('textarea');
+        box.value = text;
+        box.setAttribute('readonly', '');
+        box.style.position = 'fixed';
+        box.style.opacity = '0';
+        document.body.appendChild(box);
+        box.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch (e2) { /* not copied */ }
+        box.remove();
+        return copied;
+    }
+}
+
+// Today's date where the visitor is, as YYYY-MM-DD
+function todayISO() {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}
+
+// Save a Blob (CSV, image...) to the visitor's device under the given file name
+function downloadBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);   // give the browser time to start the download
 }

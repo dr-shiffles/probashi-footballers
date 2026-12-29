@@ -1,0 +1,570 @@
+/* Squad Builder page. Colours come from the variables in style.css. */
+
+/* Flag emojis for the graphic. Windows has no flag emojis of its own, so they come from
+   this font (Twemoji, CC-BY 4.0; see the licence file next to it). */
+@font-face {
+    font-family: 'Club Flags';
+    src: url('fonts/TwemojiCountryFlags.woff2') format('woff2');
+    unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+}
+
+.squad-layout {
+    display: grid;
+    /* Pitch is at most 620px wide; the three columns sit together in the middle */
+    grid-template-columns: 225px minmax(0, 620px) 330px;
+    justify-content: center;
+    gap: 20px;
+    align-items: start;
+    /* Same width as the About and Guide pages, unless that would squeeze the three columns */
+    max-width: max(80%, 1215px);
+    margin: 20px auto 0;
+}
+
+/* Left column: stays in view while scrolling, and scrolls itself in short windows */
+.squad-side {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+}
+
+.squad-settings {
+    position: static;
+}
+
+.squad-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.squad-check + .squad-check {
+    margin-top: -8px;
+}
+
+/* Pitch */
+.squad-pitch-column {
+    width: 100%;
+    max-width: 620px;
+    margin: 0 auto;
+}
+
+.squad-pitch {
+    position: relative;
+    aspect-ratio: 1080 / 1350;     /* squad.js makes this taller when substitutes are on */
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.squad-pitch canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Warning boxes below the save and share buttons: out of position, and fewer than 11 players */
+.position-warning {
+    scroll-margin-top: 76px;    /* clear of the sticky menu */
+    margin-top: 12px;
+    padding: 10px 14px;
+    background-color: #fff8e1;
+    border: 1px solid #e6c35c;
+    border-left: 4px solid #d99a00;
+    border-radius: 4px;
+    color: #5c4300;
+    font-size: 14px;
+}
+
+.position-warning[hidden] {
+    display: none;
+}
+
+.position-warning ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+/* Pop-up with the warnings, before saving or sharing */
+.warning-dialog {
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    padding: 20px;
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    font-size: 15px;
+}
+
+.warning-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.warning-dialog h2 {
+    margin: 0;
+    color: var(--brand);
+    font-size: 18px;
+}
+
+.warning-dialog p {
+    margin: 14px 0;
+}
+
+.warning-dialog-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+/* "How to use" steps, below the settings */
+.squad-help {
+    position: static;
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.squad-help h3 {
+    margin-bottom: 10px;
+}
+
+.squad-help ol {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.squad-help li + li {
+    margin-top: 4px;
+}
+
+.squad-help li::marker {
+    color: var(--brand);
+    font-weight: bold;
+}
+
+/* Invisible buttons over each player on the canvas */
+.slot-btn {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 11%;
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+
+/* Ring drawn just around the circle, clear of the name below it */
+.slot-btn::before {
+    content: '';
+    position: absolute;
+    inset: 9%;
+    border: 3px solid transparent;
+    border-radius: 50%;
+}
+
+.slot-btn.filled {
+    cursor: grab;
+    touch-action: none;     /* lets players be dragged on touch screens */
+}
+
+/* Substitutes are rows instead of circles; squad.js sets their size */
+.slot-btn.sub {
+    aspect-ratio: auto;
+    border-radius: 4px;
+}
+
+.slot-btn.sub::before {
+    inset: 0;
+    border-radius: 4px;
+}
+
+.slot-btn.sub.filled {
+    touch-action: pan-y;    /* the rows are wide, so let phones scroll past them */
+}
+
+.slot-btn.sub:hover::before {
+    border-color: rgba(39, 78, 19, 0.5);
+}
+
+.slot-btn:hover::before {
+    border-color: rgba(255, 255, 255, 0.65);
+}
+
+.slot-btn:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 2px;
+}
+
+.slot-btn.selected::before,
+.slot-btn.drop-target::before {
+    border-color: #ffd54a;
+}
+
+.slot-btn.sub.selected::before,
+.slot-btn.sub.drop-target::before {
+    border-color: #d99a00;
+}
+
+.drag-label {
+    position: fixed;
+    z-index: 1200;
+    transform: translate(-50%, -130%);
+    padding: 4px 10px;
+    border-radius: 4px;
+    background-color: var(--brand-dark);
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    pointer-events: none;
+}
+
+.squad-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 48px;
+}
+
+.squad-status {
+    font-size: 14px;
+    color: #555;
+}
+
+.squad-action-buttons {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+}
+
+.squad-action-buttons [hidden] {
+    display: none;
+}
+
+.squad-action-buttons .copy-link-btn {
+    min-height: 34px;
+}
+
+.squad-save {
+    display: flex;
+    flex-wrap: wrap;        /* phones: the share buttons go on a second row */
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--panel-border);
+    font-size: 14px;
+}
+
+.squad-save select {
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+/* Save image is filled; Share image and Copy squad link are outlined, in the same shape.
+   The pop-up's Okay and Cancel match them. */
+.squad-save-btn,
+.squad-save .copy-link-btn,
+.warning-dialog .copy-link-btn {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px;
+    border: 1px solid var(--brand);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.squad-save-btn {
+    background-color: var(--brand);
+    color: white;
+}
+
+.squad-save-btn:hover {
+    background-color: var(--brand-dark);
+}
+
+.squad-save-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.squad-save [hidden],
+.shared-notice[hidden] {
+    display: none;
+}
+
+/* "You are viewing a shared squad" */
+.shared-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 20px;
+    padding: 12px 16px;
+    border: 1px solid var(--brand);
+    border-radius: 6px;
+    background-color: var(--brand-tint);
+    font-size: 14px;
+}
+
+/* Player picker */
+.squad-picker {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 80px;
+    height: min(780px, calc(100vh - 100px));
+    padding: 15px;
+    background-color: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+}
+
+.picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.picker-header h2 {
+    color: var(--brand);
+    font-size: 16px;
+}
+
+.picker-close {
+    display: none;
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: none;
+    color: #444;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.picker-filters {
+    flex-direction: row;
+    margin-bottom: 10px;
+}
+
+.picker-filters select {
+    width: auto;
+}
+
+.picker-filters input {
+    flex: 1;
+    min-width: 0;
+}
+
+.picker-position {
+    margin-bottom: 10px;
+}
+
+.picker-position[hidden] {
+    display: none;
+}
+
+.player-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.player-list h3 {
+    position: sticky;
+    top: 0;
+    padding: 5px 10px;
+    background-color: var(--brand-tint-strong);
+    color: var(--brand);
+    font-size: 13px;
+}
+
+.player-option {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-bottom: 1px solid #eee;
+    background: none;
+    color: #333;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.player-option:hover {
+    background-color: var(--brand-tint);
+}
+
+.player-option:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+}
+
+.player-option small {
+    display: block;
+    color: #666;
+    font-size: 12px;
+}
+
+/* "Status unknown" and "Retired" next to a name */
+.player-warning {
+    display: inline-block;
+    padding: 0 6px;
+    border: 1px solid #f5b5b5;
+    border-radius: 4px;
+    background-color: #fde2e2;
+    color: #9b1c1c;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.player-option:disabled {
+    background: none;
+    color: #767676;
+    cursor: default;
+}
+
+.picker-message {
+    padding: 16px 12px;
+    color: #666;
+    font-size: 14px;
+}
+
+.custom-player {
+    margin: 12px 0 0;
+}
+
+.custom-player-row {
+    display: flex;
+    gap: 8px;
+}
+
+.picker-backdrop {
+    display: none;
+}
+
+/* No room for three columns: settings go on top */
+@media (max-width: 1150px) {
+    .squad-layout {
+        grid-template-columns: minmax(0, 620px) 310px;
+    }
+
+    .squad-side {
+        grid-column: 1 / -1;
+        position: static;
+        max-height: none;
+    }
+
+    .squad-help {
+        display: none;
+    }
+
+    .squad-settings {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 12px 16px;
+    }
+
+    .squad-settings h3 {
+        display: none;
+    }
+
+    .squad-settings .filter-group {
+        flex: 1 1 180px;
+        margin-bottom: 0;
+    }
+
+    .squad-settings .squad-check {
+        margin: 0 0 8px;
+    }
+
+    .squad-settings .reset-btn {
+        width: auto;
+    }
+}
+
+/* Phones: the picker is a sheet that opens when a position is tapped */
+@media (max-width: 768px) {
+    .squad-layout {
+        display: block;
+    }
+
+    .squad-side {
+        margin-bottom: 12px;
+    }
+
+    .squad-settings {
+        margin-bottom: 0;
+    }
+
+    /* Formation and Squad name take a full row each, with the checkboxes below */
+    .squad-settings .filter-group {
+        flex: 1 1 100%;
+    }
+
+    .squad-picker {
+        display: none;
+        position: fixed;
+        z-index: 1100;
+        inset: auto 0 0 0;
+        height: 78vh;
+        height: 78dvh;
+        border-radius: 12px 12px 0 0;
+    }
+
+    .squad-picker.open {
+        display: flex;
+    }
+
+    .picker-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        z-index: 1090;
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    .picker-close {
+        display: block;
+    }
+
+    .player-option {
+        padding: 10px 12px;
+        font-size: 15px;
+    }
+
+    .player-option small {
+        font-size: 13px;
+    }
+
+    /* 16px stops iPhones zooming in when a field is tapped */
+    .squad-layout .filter-group input,
+    .squad-layout .filter-group select,
+    .squad-save select {
+        font-size: 16px;
+    }
+}
